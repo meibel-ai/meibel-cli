@@ -26,6 +26,7 @@ var (
 	documentsSubmitTransformTimeoutSeconds int64
 	documentsSubmitTransformTrace bool
 	documentsSubmitTransformBrowser bool
+	documentsSubmitTransformWait bool
 )
 
 var documentsSubmitTransformCmd = &cobra.Command{
@@ -33,7 +34,6 @@ var documentsSubmitTransformCmd = &cobra.Command{
 	Short: "Submit a document transform (async)",
 	Long:  `Upload a document for AI-powered extraction and return immediately. Poll for completion via client.sessions.get(execution_id).`,
 	Example: "meibel documents submit-transform",
-	Hidden: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 
@@ -82,6 +82,16 @@ var documentsSubmitTransformCmd = &cobra.Command{
 		}
 		if documentsSubmitTransformTimeoutSeconds != 0 {
 			opts.TimeoutSeconds = &documentsSubmitTransformTimeoutSeconds
+		}
+
+		if documentsSubmitTransformWait {
+			sp := tui.StartSpinner("Submit a document transform (async)")
+			result, err := client.Documents.Transform(ctx, sdk.DocumentsTransformOptions{File: documentsSubmitTransformFile, Schema: documentsSubmitTransformSchema})
+			sp.Stop()
+			if err != nil {
+				return err
+			}
+			return output.Print(result)
 		}
 
 		sp := tui.StartSpinner("Submit a document transform (async)")
@@ -139,4 +149,5 @@ func init() {
 	documentsSubmitTransformCmd.Flags().Int64Var(&documentsSubmitTransformTimeoutSeconds, "timeout-seconds", 0, "Max wait time in seconds (sync only)")
 	documentsSubmitTransformCmd.Flags().BoolVar(&documentsSubmitTransformTrace, "trace", false, "stream parsing trace after upload")
 	documentsSubmitTransformCmd.Flags().BoolVar(&documentsSubmitTransformBrowser, "browser", false, "open trace in console")
+	documentsSubmitTransformCmd.Flags().BoolVar(&documentsSubmitTransformWait, "wait", false, "wait for completion (synchronous)")
 }

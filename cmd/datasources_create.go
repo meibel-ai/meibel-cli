@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 
 	"github.com/spf13/cobra"
 	"github.com/meibel-ai/meibel-cli/internal/output"
@@ -14,6 +16,7 @@ var (
 	datasourcesCreateDescription string
 	datasourcesCreateConnector string
 	datasourcesCreateMetadataConfig string
+	datasourcesCreateParsePriority string
 )
 
 var datasourcesCreateCmd = &cobra.Command{
@@ -30,10 +33,18 @@ var datasourcesCreateCmd = &cobra.Command{
 			opts.Description = &datasourcesCreateDescription
 		}
 		if datasourcesCreateConnector != "" {
-			opts.Connector = datasourcesCreateConnector
+			var v sdk.ConnectorConfig
+			if err := json.Unmarshal([]byte(datasourcesCreateConnector), &v); err != nil {
+				return fmt.Errorf("invalid JSON for --connector: %w", err)
+			}
+			opts.Connector = &v
 		}
 		if datasourcesCreateMetadataConfig != "" {
 			opts.MetadataConfig = datasourcesCreateMetadataConfig
+		}
+		if datasourcesCreateParsePriority != "" {
+			v := sdk.ParsePriority(datasourcesCreateParsePriority)
+			opts.ParsePriority = &v
 		}
 
 		sp := tui.StartSpinner("Create Datasource")
@@ -55,4 +66,5 @@ func init() {
 	datasourcesCreateCmd.Flags().StringVar(&datasourcesCreateDescription, "description", "", "What this datasource contains")
 	datasourcesCreateCmd.Flags().StringVar(&datasourcesCreateConnector, "connector", "", "Connection configuration — omit for file-upload datasources")
 	datasourcesCreateCmd.Flags().StringVar(&datasourcesCreateMetadataConfig, "metadata-config", "", "Optional metadata extraction config to apply after creation")
+	datasourcesCreateCmd.Flags().StringVar(&datasourcesCreateParsePriority, "parse-priority", "", "Parse priority for this datasource's ingests. Defaults to 'standard'")
 }

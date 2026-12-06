@@ -37,8 +37,7 @@ var batchesCreateCmd = &cobra.Command{
 			// Interactive form
 			form := huh.NewForm(
 				huh.NewGroup(
-					huh.NewInput().Title("Name").Description("Kebab-case label (non-unique within tenant)").Value(&body.Name),
-					huh.NewInput().Title("AgentId").Description("AgentDefinition ID; resolved + pinned at creation time").Value(&body.AgentId),
+					huh.NewInput().Title("Name").Description("Free-form display label (non-unique within tenant)").Value(&body.Name),
 					huh.NewInput().Title("InputDatasourceId").Description("Datasource holding the input Data Elements").Value(&body.InputDatasourceId),
 				),
 			)

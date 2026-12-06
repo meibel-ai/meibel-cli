@@ -23,10 +23,10 @@ var batchesListCmd = &cobra.Command{
 		ctx := context.Background()
 
 		opts := &sdk.BatchesListOptions{}
-		if batchesListOffset != 0 {
+		if cmd.Flags().Changed("offset") {
 			opts.Offset = &batchesListOffset
 		}
-		if batchesListLimit != 0 {
+		if cmd.Flags().Changed("limit") {
 			opts.Limit = &batchesListLimit
 		}
 

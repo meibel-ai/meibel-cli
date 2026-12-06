@@ -22,12 +22,15 @@ var (
 var agentsUpdateCmd = &cobra.Command{
 	Use:   "update <agent-id>",
 	Short: "Update Agent",
-	Long:  `Update Agent
+	Long:  `**Deprecated.** Use 'PUT /agents/id/{agent_id}' instead. See the migration guide: https://docs.meibel.ai/api-reference/guides/migrate-agents-permanent-id
+
+Save a new version from this version (by version id).
 
 Arguments:
   agent-id: required`,
 	Args:  cobra.ExactArgs(1),
 	Example: "meibel agents update <agent-id>",
+	Deprecated: "use \"save-by-id\" instead",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

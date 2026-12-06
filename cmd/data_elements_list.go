@@ -12,6 +12,8 @@ import (
 var (
 	dataElementsListCursor string
 	dataElementsListLimit int64
+	dataElementsListStage []string
+	dataElementsListStageStatus []string
 )
 
 var dataElementsListCmd = &cobra.Command{
@@ -29,11 +31,17 @@ Arguments:
 		datasourceId := args[0]
 
 		opts := &sdk.DataElementsListOptions{}
-		if dataElementsListCursor != "" {
+		if cmd.Flags().Changed("cursor") {
 			opts.Cursor = &dataElementsListCursor
 		}
-		if dataElementsListLimit != 0 {
+		if cmd.Flags().Changed("limit") {
 			opts.Limit = &dataElementsListLimit
+		}
+		if cmd.Flags().Changed("stage") {
+			opts.Stage = dataElementsListStage
+		}
+		if cmd.Flags().Changed("stage-status") {
+			opts.StageStatus = dataElementsListStageStatus
 		}
 
 		iter := client.Datasources.DataElements.List(ctx, datasourceId, opts)
@@ -57,4 +65,6 @@ func init() {
 
 	dataElementsListCmd.Flags().StringVarP(&dataElementsListCursor, "cursor", "", "", "Cursor for pagination")
 	dataElementsListCmd.Flags().Int64VarP(&dataElementsListLimit, "limit", "", 100, "Maximum items to return")
+	dataElementsListCmd.Flags().StringSliceVarP(&dataElementsListStage, "stage", "", nil, "Only files whose last stage is one of these: `discovery`, `parsing`, `ingestion`. Repeat the parameter for several (repeat the flag or separate values with commas)")
+	dataElementsListCmd.Flags().StringSliceVarP(&dataElementsListStageStatus, "stage-status", "", nil, "Only files whose stage status is one of these: `in_progress`, `complete`, `failed`, `partial`. Repeat the parameter for several (repeat the flag or separate values with commas)")
 }

@@ -28,7 +28,7 @@ Arguments:
 		datasourceId := args[0]
 
 		opts := &sdk.TablesListOptions{}
-		if tablesListIncludeColumns {
+		if cmd.Flags().Changed("include-columns") {
 			opts.IncludeColumns = &tablesListIncludeColumns
 		}
 

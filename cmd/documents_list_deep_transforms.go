@@ -23,10 +23,10 @@ var documentsListDeepTransformsCmd = &cobra.Command{
 		ctx := context.Background()
 
 		opts := &sdk.DocumentsListDeepTransformsOptions{}
-		if documentsListDeepTransformsOffset != 0 {
+		if cmd.Flags().Changed("offset") {
 			opts.Offset = &documentsListDeepTransformsOffset
 		}
-		if documentsListDeepTransformsLimit != 0 {
+		if cmd.Flags().Changed("limit") {
 			opts.Limit = &documentsListDeepTransformsLimit
 		}
 

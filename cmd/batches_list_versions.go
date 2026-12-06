@@ -11,7 +11,7 @@ import (
 
 var (
 	batchesListVersionsOffset int64
-	batchesListVersionsLimit string
+	batchesListVersionsLimit int64
 )
 
 var batchesListVersionsCmd = &cobra.Command{
@@ -29,10 +29,10 @@ Arguments:
 		definitionId := args[0]
 
 		opts := &sdk.BatchesListVersionsOptions{}
-		if batchesListVersionsOffset != 0 {
+		if cmd.Flags().Changed("offset") {
 			opts.Offset = &batchesListVersionsOffset
 		}
-		if batchesListVersionsLimit != "" {
+		if cmd.Flags().Changed("limit") {
 			opts.Limit = &batchesListVersionsLimit
 		}
 
@@ -51,5 +51,5 @@ func init() {
 	batchesCmd.AddCommand(batchesListVersionsCmd)
 
 	batchesListVersionsCmd.Flags().Int64VarP(&batchesListVersionsOffset, "offset", "", 0, "The offset parameter")
-	batchesListVersionsCmd.Flags().StringVarP(&batchesListVersionsLimit, "limit", "", "", "The limit parameter")
+	batchesListVersionsCmd.Flags().Int64VarP(&batchesListVersionsLimit, "limit", "", 0, "The limit parameter")
 }

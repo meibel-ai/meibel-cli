@@ -12,7 +12,7 @@ import (
 var (
 	executionsListInputDatasourceId string
 	executionsListOffset int64
-	executionsListLimit string
+	executionsListLimit int64
 	executionsListSortBy string
 	executionsListSortOrder string
 )
@@ -26,19 +26,19 @@ var executionsListCmd = &cobra.Command{
 		ctx := context.Background()
 
 		opts := &sdk.ExecutionsListOptions{}
-		if executionsListInputDatasourceId != "" {
+		if cmd.Flags().Changed("input-datasource-id") {
 			opts.InputDatasourceId = &executionsListInputDatasourceId
 		}
-		if executionsListOffset != 0 {
+		if cmd.Flags().Changed("offset") {
 			opts.Offset = &executionsListOffset
 		}
-		if executionsListLimit != "" {
+		if cmd.Flags().Changed("limit") {
 			opts.Limit = &executionsListLimit
 		}
-		if executionsListSortBy != "" {
+		if cmd.Flags().Changed("sort-by") {
 			opts.SortBy = &executionsListSortBy
 		}
-		if executionsListSortOrder != "" {
+		if cmd.Flags().Changed("sort-order") {
 			opts.SortOrder = &executionsListSortOrder
 		}
 
@@ -58,7 +58,7 @@ func init() {
 
 	executionsListCmd.Flags().StringVarP(&executionsListInputDatasourceId, "input-datasource-id", "", "", "Filter by input datasource ID")
 	executionsListCmd.Flags().Int64VarP(&executionsListOffset, "offset", "", 0, "The offset parameter")
-	executionsListCmd.Flags().StringVarP(&executionsListLimit, "limit", "", "", "The limit parameter")
+	executionsListCmd.Flags().Int64VarP(&executionsListLimit, "limit", "", 0, "The limit parameter")
 	executionsListCmd.Flags().StringVarP(&executionsListSortBy, "sort-by", "", "start_time", "Field to sort by: start_time, status")
 	executionsListCmd.Flags().StringVarP(&executionsListSortOrder, "sort-order", "", "desc", "The sort-order parameter")
 }

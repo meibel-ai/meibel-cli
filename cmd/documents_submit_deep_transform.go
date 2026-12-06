@@ -25,7 +25,6 @@ var (
 	documentsSubmitDeepTransformMaxPages int64
 	documentsSubmitDeepTransformTrace bool
 	documentsSubmitDeepTransformBrowser bool
-	documentsSubmitDeepTransformWait bool
 )
 
 var documentsSubmitDeepTransformCmd = &cobra.Command{
@@ -33,7 +32,6 @@ var documentsSubmitDeepTransformCmd = &cobra.Command{
 	Short: "Submit a deep-transform extraction from a file upload (async)",
 	Long:  `Upload a document and submit an extraction against a JSON schema, returning immediately with a job id. To reuse an already-parsed document instead of uploading, use POST /documents/deep-transform/from-document. Poll status via GET /documents/deep-transform/{job_id} and download artifacts once it succeeds. Submission is idempotent on the (document, schema) pair.`,
 	Example: "meibel documents submit-deep-transform",
-	Hidden: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 
@@ -79,16 +77,6 @@ var documentsSubmitDeepTransformCmd = &cobra.Command{
 		}
 		if documentsSubmitDeepTransformMaxPages != 0 {
 			opts.MaxPages = &documentsSubmitDeepTransformMaxPages
-		}
-
-		if documentsSubmitDeepTransformWait {
-			sp := tui.StartSpinner("Submit a deep-transform extraction from a file upload (async)")
-			result, err := client.Documents.SubmitTransform(ctx, sdk.DocumentsSubmitTransformOptions{File: documentsSubmitDeepTransformFile, Schema: documentsSubmitDeepTransformSchema})
-			sp.Stop()
-			if err != nil {
-				return err
-			}
-			return output.Print(result)
 		}
 
 		sp := tui.StartSpinner("Submit a deep-transform extraction from a file upload (async)")
@@ -145,5 +133,4 @@ func init() {
 	documentsSubmitDeepTransformCmd.Flags().Int64Var(&documentsSubmitDeepTransformMaxPages, "max-pages", 0, "Optional cap on the number of pages to process")
 	documentsSubmitDeepTransformCmd.Flags().BoolVar(&documentsSubmitDeepTransformTrace, "trace", false, "stream parsing trace after upload")
 	documentsSubmitDeepTransformCmd.Flags().BoolVar(&documentsSubmitDeepTransformBrowser, "browser", false, "open trace in console")
-	documentsSubmitDeepTransformCmd.Flags().BoolVar(&documentsSubmitDeepTransformWait, "wait", false, "wait for completion (synchronous)")
 }

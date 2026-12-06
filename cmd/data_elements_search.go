@@ -56,10 +56,10 @@ Arguments:
 		}
 
 		opts := &sdk.DataElementsSearchOptions{}
-		if dataElementsSearchCursor != "" {
+		if cmd.Flags().Changed("cursor") {
 			opts.Cursor = &dataElementsSearchCursor
 		}
-		if dataElementsSearchLimit != 0 {
+		if cmd.Flags().Changed("limit") {
 			opts.Limit = &dataElementsSearchLimit
 		}
 

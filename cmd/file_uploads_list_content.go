@@ -30,13 +30,13 @@ Arguments:
 		datasourceId := args[0]
 
 		opts := &sdk.FileUploadsListContentOptions{}
-		if fileUploadsListContentPrefix != "" {
+		if cmd.Flags().Changed("prefix") {
 			opts.Prefix = &fileUploadsListContentPrefix
 		}
-		if fileUploadsListContentContinuationToken != "" {
+		if cmd.Flags().Changed("continuation-token") {
 			opts.ContinuationToken = &fileUploadsListContentContinuationToken
 		}
-		if fileUploadsListContentLimit != 0 {
+		if cmd.Flags().Changed("limit") {
 			opts.Limit = &fileUploadsListContentLimit
 		}
 

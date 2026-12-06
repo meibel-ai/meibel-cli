@@ -28,7 +28,7 @@ Arguments:
 		datasourceId := args[0]
 
 		opts := &sdk.DatasourcesGetOptions{}
-		if datasourcesGetIncludeTables {
+		if cmd.Flags().Changed("include-tables") {
 			opts.IncludeTables = &datasourcesGetIncludeTables
 		}
 

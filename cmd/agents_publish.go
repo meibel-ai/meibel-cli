@@ -23,12 +23,15 @@ var (
 var agentsPublishCmd = &cobra.Command{
 	Use:   "publish <agent-id>",
 	Short: "Publish Agent",
-	Long:  `Publish Agent
+	Long:  `**Deprecated.** Use 'PUT /agents/id/{agent_id}/system-deployment' instead. See the migration guide: https://docs.meibel.ai/api-reference/guides/migrate-agents-permanent-id
+
+Publish a version (by version id).
 
 Arguments:
   agent-id: required`,
 	Args:  cobra.ExactArgs(1),
 	Example: "meibel agents publish <agent-id> --override-draft=<value>",
+	Deprecated: "use \"set-agent-system\" instead",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 
@@ -56,7 +59,7 @@ Arguments:
 		}
 
 		opts := &sdk.AgentsPublishOptions{}
-		if agentsPublishOverrideDraft {
+		if cmd.Flags().Changed("override-draft") {
 			opts.OverrideDraft = &agentsPublishOverrideDraft
 		}
 

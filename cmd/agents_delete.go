@@ -15,12 +15,15 @@ var (
 var agentsDeleteCmd = &cobra.Command{
 	Use:   "delete <agent-id>",
 	Short: "Delete Agent",
-	Long:  `Delete Agent
+	Long:  `**Deprecated.** Use 'DELETE /agents/id/{agent_id}' instead. See the migration guide: https://docs.meibel.ai/api-reference/guides/migrate-agents-permanent-id
+
+Delete one version (by version id).
 
 Arguments:
   agent-id: required`,
 	Args:  cobra.ExactArgs(1),
 	Example: "meibel agents delete <agent-id>",
+	Deprecated: "use \"delete-by-id\" instead",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

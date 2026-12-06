@@ -20,31 +20,34 @@ var (
 var agentsSessionsListCmd = &cobra.Command{
 	Use:   "list <agent-id>",
 	Short: "List Sessions",
-	Long:  `List Sessions
+	Long:  `**Deprecated.** Use 'GET /agents/id/{agent_id}/sessions' instead. See the migration guide: https://docs.meibel.ai/api-reference/guides/migrate-agents-permanent-id
+
+Sessions of one version (by version id).
 
 Arguments:
   agent-id: required`,
 	Args:  cobra.ExactArgs(1),
 	Example: "meibel agents agents-sessions list <agent-id> --offset=<value> --limit=<value>",
+	Deprecated: "use \"list-by-id\" instead",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 
 		agentId := args[0]
 
 		opts := &sdk.AgentsSessionsListOptions{}
-		if agentsSessionsListOffset != 0 {
+		if cmd.Flags().Changed("offset") {
 			opts.Offset = &agentsSessionsListOffset
 		}
-		if agentsSessionsListLimit != 0 {
+		if cmd.Flags().Changed("limit") {
 			opts.Limit = &agentsSessionsListLimit
 		}
-		if agentsSessionsListSortBy != "" {
+		if cmd.Flags().Changed("sort-by") {
 			opts.SortBy = &agentsSessionsListSortBy
 		}
-		if agentsSessionsListSortOrder != "" {
+		if cmd.Flags().Changed("sort-order") {
 			opts.SortOrder = &agentsSessionsListSortOrder
 		}
-		if agentsSessionsListStatus != "" {
+		if cmd.Flags().Changed("status") {
 			opts.Status = &agentsSessionsListStatus
 		}
 

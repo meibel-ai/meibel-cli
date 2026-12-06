@@ -26,7 +26,6 @@ var (
 	documentsTransformTimeoutSeconds int64
 	documentsTransformTrace bool
 	documentsTransformBrowser bool
-	documentsTransformWait bool
 )
 
 var documentsTransformCmd = &cobra.Command{
@@ -85,16 +84,6 @@ var documentsTransformCmd = &cobra.Command{
 			opts.TimeoutSeconds = &documentsTransformTimeoutSeconds
 		}
 
-		if documentsTransformWait {
-			sp := tui.StartSpinner("Transform a document using AI extraction (sync)")
-			result, err := client.Documents.SubmitDeepTransform(ctx, sdk.DocumentsSubmitDeepTransformOptions{File: documentsTransformFile, Schema: documentsTransformSchema})
-			sp.Stop()
-			if err != nil {
-				return err
-			}
-			return output.Print(result)
-		}
-
 		sp := tui.StartSpinner("Transform a document using AI extraction (sync)")
 		result, err := client.Documents.Transform(ctx, opts)
 		sp.Stop()
@@ -150,5 +139,4 @@ func init() {
 	documentsTransformCmd.Flags().Int64Var(&documentsTransformTimeoutSeconds, "timeout-seconds", 0, "Max wait time in seconds (sync only)")
 	documentsTransformCmd.Flags().BoolVar(&documentsTransformTrace, "trace", false, "stream parsing trace after upload")
 	documentsTransformCmd.Flags().BoolVar(&documentsTransformBrowser, "browser", false, "open trace in console")
-	documentsTransformCmd.Flags().BoolVar(&documentsTransformWait, "wait", false, "wait for completion (synchronous)")
 }

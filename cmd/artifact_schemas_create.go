@@ -15,9 +15,9 @@ var (
 	artifactSchemasCreateDisplayName string
 	artifactSchemasCreateType string
 	artifactSchemasCreateDescription string
-	artifactSchemasCreateRequired string
+	artifactSchemasCreateRequired bool
 	artifactSchemasCreateSchema string
-	artifactSchemasCreateMaxSizeBytes string
+	artifactSchemasCreateMaxSizeBytes int64
 	artifactSchemasCreateStorageStrategy string
 	artifactSchemasCreateAdditionalProperties string
 )
@@ -37,17 +37,18 @@ var artifactSchemasCreateCmd = &cobra.Command{
 			opts.Type = &v
 		}
 		if artifactSchemasCreateDescription != "" {
-			opts.Description = artifactSchemasCreateDescription
+			opts.Description = &artifactSchemasCreateDescription
 		}
-		if artifactSchemasCreateRequired != "" {
-			opts.Required = artifactSchemasCreateRequired
+		if artifactSchemasCreateRequired {
+			opts.Required = &artifactSchemasCreateRequired
 		}
 		opts.Schema = artifactSchemasCreateSchema
-		if artifactSchemasCreateMaxSizeBytes != "" {
-			opts.MaxSizeBytes = artifactSchemasCreateMaxSizeBytes
+		if artifactSchemasCreateMaxSizeBytes != 0 {
+			opts.MaxSizeBytes = &artifactSchemasCreateMaxSizeBytes
 		}
 		if artifactSchemasCreateStorageStrategy != "" {
-			opts.StorageStrategy = artifactSchemasCreateStorageStrategy
+			v := sdk.ArtifactStorageStrategy(artifactSchemasCreateStorageStrategy)
+			opts.StorageStrategy = &v
 		}
 		if artifactSchemasCreateAdditionalProperties != "" {
 			var v map[string]interface{}
@@ -75,10 +76,10 @@ func init() {
 	artifactSchemasCreateCmd.MarkFlagRequired("display-name")
 	artifactSchemasCreateCmd.Flags().StringVar(&artifactSchemasCreateType, "type", "", "Artifact type (json, markdown, csv, yaml, text, html, pdf)")
 	artifactSchemasCreateCmd.Flags().StringVar(&artifactSchemasCreateDescription, "description", "", "Description of the artifact")
-	artifactSchemasCreateCmd.Flags().StringVar(&artifactSchemasCreateRequired, "required", "", "Whether agent must produce this artifact")
+	artifactSchemasCreateCmd.Flags().BoolVar(&artifactSchemasCreateRequired, "required", false, "Whether agent must produce this artifact")
 	artifactSchemasCreateCmd.Flags().StringVar(&artifactSchemasCreateSchema, "schema", "", "Schema definition")
 	artifactSchemasCreateCmd.MarkFlagRequired("schema")
-	artifactSchemasCreateCmd.Flags().StringVar(&artifactSchemasCreateMaxSizeBytes, "max-size-bytes", "", "Maximum artifact size in bytes")
+	artifactSchemasCreateCmd.Flags().Int64Var(&artifactSchemasCreateMaxSizeBytes, "max-size-bytes", 0, "Maximum artifact size in bytes")
 	artifactSchemasCreateCmd.Flags().StringVar(&artifactSchemasCreateStorageStrategy, "storage-strategy", "", "Storage strategy (inline, gcs, auto)")
 	artifactSchemasCreateCmd.Flags().StringVar(&artifactSchemasCreateAdditionalProperties, "additional-properties", "", "AdditionalProperties")
 }
