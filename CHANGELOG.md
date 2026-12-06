@@ -28,7 +28,7 @@ Generated from Meibel API 0.6.23. Compared with 2.0.12. Existing code keeps comp
 
 - Data elements: `stage`, `stage_status`, `stage_reason`, `is_stale`, `path`, `size`. Data element list and search accept `stage` and `stage_status` filters, so every file that failed a stage is one call.
 - Ingest status: `outcome` (`succeeded`, `completed_with_errors`, `failed`), `failure` (stage, code, message), `summary` (processed, succeeded, failed) and `queued`. `errors` now reports the number of failed files; it was always 0 before.
-- Trigger ingest returns the new run's `run_id`. The synchronous upload response adds `upload_id` and `failed_files`.
+- The synchronous upload response adds `upload_id` and `failed_files`. Ingest runs are listed with the new ingest-runs endpoints.
 - Datasource list: optional `page_size` / `page_cursor`, and `next_cursor`. Without them the list returns every datasource, as before.
 - Agents: permanent `agent_id` and `system_deployment_id`. Sessions: permanent `agent_id`, `deployment_id`, `owner`. Session execution details: `permanent_agent_id` (`agent_id` there stays the version id), `deployment_id`, `owner`.
 - Citations: sources carry `datasource_id`, `original_filename`, `page_number`, `chunk_id`, `regions`, `tables`, `section_headings`, `tool_name`.
