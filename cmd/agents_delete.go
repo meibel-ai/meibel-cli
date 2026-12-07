@@ -15,7 +15,7 @@ var (
 var agentsDeleteCmd = &cobra.Command{
 	Use:   "delete <agent-id>",
 	Short: "Delete Agent",
-	Long:  `Delete the agent with all its versions, deployments and shares. Refused (409 'agent_has_enabled_deployments') while any deployment other than the system deployment is enabled: disable those first.
+	Long:  `Delete the agent with all its versions, deployments and shares. Refused (409 'agent_has_enabled_deployments') while any of its deployments is enabled: disable them first.
 
 With a version id (deprecated): deletes that one version, as before.
 

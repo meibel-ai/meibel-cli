@@ -24,6 +24,8 @@ var agentsSessionsCreateByNameCmd = &cobra.Command{
 	Short: "Create Session By Name",
 	Long:  `**Deprecated.** Use 'POST /agents/{agent_id}/sessions' instead. See the migration guide: https://docs.meibel.ai/api-ref-guides/migrate-agents-permanent-id
 
+Name a 'deployment' or a 'version' in its body.
+
 Start a session against the latest published version of an agent by name.
 
 Resolves the current latest published version at runtime — callers do not need to track a specific agent ID or version. Returns 404 if no published version exists for the given agent name.

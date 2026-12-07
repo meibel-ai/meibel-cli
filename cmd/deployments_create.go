@@ -15,19 +15,19 @@ import (
 )
 
 var (
-	deploymentsCreateAgentData string
-	deploymentsCreateAgentInteractive bool
+	deploymentsCreateData string
+	deploymentsCreateInteractive bool
 )
 
-var deploymentsCreateAgentCmd = &cobra.Command{
-	Use:   "create-agent <agent-id>",
+var deploymentsCreateCmd = &cobra.Command{
+	Use:   "create <agent-id>",
 	Short: "Create Agent Deployment",
 	Long:  `Create a deployment of the agent on one of its versions.
 
 Arguments:
   agent-id: The agent's permanent id ('agent_id' on the agent); a version id is not accepted here.`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel agents deployments create-agent <agent-id>",
+	Example: "meibel agents deployments create <agent-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 
@@ -35,11 +35,11 @@ Arguments:
 
 		var body sdk.CreateAgentDeploymentRequest
 
-		if deploymentsCreateAgentData != "" {
-			if err := json.Unmarshal([]byte(deploymentsCreateAgentData), &body); err != nil {
+		if deploymentsCreateData != "" {
+			if err := json.Unmarshal([]byte(deploymentsCreateData), &body); err != nil {
 				return fmt.Errorf("invalid JSON data: %w", err)
 			}
-		} else if deploymentsCreateAgentInteractive || term.IsTerminal(int(os.Stdin.Fd())) {
+		} else if deploymentsCreateInteractive || term.IsTerminal(int(os.Stdin.Fd())) {
 			// Interactive form
 			form := huh.NewForm(
 				huh.NewGroup(
@@ -56,7 +56,7 @@ Arguments:
 		}
 
 		sp := tui.StartSpinner("Create Agent Deployment")
-		result, err := client.Agents.Deployments.CreateAgent(ctx, agentId, body)
+		result, err := client.Agents.Deployments.Create(ctx, agentId, body)
 		sp.Stop()
 		if err != nil {
 			return err
@@ -67,8 +67,8 @@ Arguments:
 }
 
 func init() {
-	deploymentsCmd.AddCommand(deploymentsCreateAgentCmd)
+	deploymentsCmd.AddCommand(deploymentsCreateCmd)
 
-	deploymentsCreateAgentCmd.Flags().StringVarP(&deploymentsCreateAgentData, "data", "d", "", "JSON data for the request body")
-	deploymentsCreateAgentCmd.Flags().BoolVarP(&deploymentsCreateAgentInteractive, "interactive", "i", false, "use interactive form input")
+	deploymentsCreateCmd.Flags().StringVarP(&deploymentsCreateData, "data", "d", "", "JSON data for the request body")
+	deploymentsCreateCmd.Flags().BoolVarP(&deploymentsCreateInteractive, "interactive", "i", false, "use interactive form input")
 }

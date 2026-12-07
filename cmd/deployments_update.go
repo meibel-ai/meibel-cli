@@ -15,12 +15,12 @@ import (
 )
 
 var (
-	deploymentsUpdateAgentData string
-	deploymentsUpdateAgentInteractive bool
+	deploymentsUpdateData string
+	deploymentsUpdateInteractive bool
 )
 
-var deploymentsUpdateAgentCmd = &cobra.Command{
-	Use:   "update-agent <agent-id> <name>",
+var deploymentsUpdateCmd = &cobra.Command{
+	Use:   "update <agent-id> <name>",
 	Short: "Update Agent Deployment",
 	Long:  `Repoint, rename, enable, disable or change a deployment. Only the fields sent change.
 
@@ -28,7 +28,7 @@ Arguments:
   agent-id: The agent's permanent id ('agent_id' on the agent); a version id is not accepted here.
   name: The deployment's name.`,
 	Args:  cobra.ExactArgs(2),
-	Example: "meibel agents deployments update-agent <agent-id> <name>",
+	Example: "meibel agents deployments update <agent-id> <name>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 
@@ -37,11 +37,11 @@ Arguments:
 
 		var body sdk.UpdateAgentDeploymentRequest
 
-		if deploymentsUpdateAgentData != "" {
-			if err := json.Unmarshal([]byte(deploymentsUpdateAgentData), &body); err != nil {
+		if deploymentsUpdateData != "" {
+			if err := json.Unmarshal([]byte(deploymentsUpdateData), &body); err != nil {
 				return fmt.Errorf("invalid JSON data: %w", err)
 			}
-		} else if deploymentsUpdateAgentInteractive || term.IsTerminal(int(os.Stdin.Fd())) {
+		} else if deploymentsUpdateInteractive || term.IsTerminal(int(os.Stdin.Fd())) {
 			// Interactive form
 			form := huh.NewForm(
 				huh.NewGroup(
@@ -56,7 +56,7 @@ Arguments:
 		}
 
 		sp := tui.StartSpinner("Update Agent Deployment")
-		result, err := client.Agents.Deployments.UpdateAgent(ctx, agentId, name, body)
+		result, err := client.Agents.Deployments.Update(ctx, agentId, name, body)
 		sp.Stop()
 		if err != nil {
 			return err
@@ -67,8 +67,8 @@ Arguments:
 }
 
 func init() {
-	deploymentsCmd.AddCommand(deploymentsUpdateAgentCmd)
+	deploymentsCmd.AddCommand(deploymentsUpdateCmd)
 
-	deploymentsUpdateAgentCmd.Flags().StringVarP(&deploymentsUpdateAgentData, "data", "d", "", "JSON data for the request body")
-	deploymentsUpdateAgentCmd.Flags().BoolVarP(&deploymentsUpdateAgentInteractive, "interactive", "i", false, "use interactive form input")
+	deploymentsUpdateCmd.Flags().StringVarP(&deploymentsUpdateData, "data", "d", "", "JSON data for the request body")
+	deploymentsUpdateCmd.Flags().BoolVarP(&deploymentsUpdateInteractive, "interactive", "i", false, "use interactive form input")
 }

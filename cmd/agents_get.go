@@ -11,7 +11,7 @@ import (
 var agentsGetCmd = &cobra.Command{
 	Use:   "get <agent-id>",
 	Short: "Get Agent",
-	Long:  `Read the agent: its current version's configuration ('id' is that version's id, 'version' its two-word name), its permanent 'agent_id' and its 'system_deployment_id'. 'last_execution_status' and 'last_execution_time' are those of the agent's newest session on any version.
+	Long:  `Read the agent: its current version's configuration ('id' is that version's id, 'version' its two-word name) and its permanent 'agent_id'. 'last_execution_status' and 'last_execution_time' are those of the agent's newest session on any version.
 
 With a version id (deprecated): that version, as before; its last execution is that version's.
 

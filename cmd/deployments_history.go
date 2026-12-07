@@ -10,12 +10,12 @@ import (
 )
 
 var (
-	deploymentsGetAgentHistoryLimit int64
-	deploymentsGetAgentHistoryOffset int64
+	deploymentsHistoryLimit int64
+	deploymentsHistoryOffset int64
 )
 
-var deploymentsGetAgentHistoryCmd = &cobra.Command{
-	Use:   "get-agent-history <agent-id> <name>",
+var deploymentsHistoryCmd = &cobra.Command{
+	Use:   "history <agent-id> <name>",
 	Short: "Get Agent Deployment History",
 	Long:  `Every change to the deployment, newest first.
 
@@ -23,23 +23,23 @@ Arguments:
   agent-id: The agent's permanent id ('agent_id' on the agent); a version id is not accepted here.
   name: The deployment's name.`,
 	Args:  cobra.ExactArgs(2),
-	Example: "meibel agents deployments get-agent-history <agent-id> <name> --limit=<value> --offset=<value>",
+	Example: "meibel agents deployments history <agent-id> <name> --limit=<value> --offset=<value>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 
 		agentId := args[0]
 		name := args[1]
 
-		opts := &sdk.DeploymentsGetAgentHistoryOptions{}
+		opts := &sdk.DeploymentsHistoryOptions{}
 		if cmd.Flags().Changed("limit") {
-			opts.Limit = &deploymentsGetAgentHistoryLimit
+			opts.Limit = &deploymentsHistoryLimit
 		}
 		if cmd.Flags().Changed("offset") {
-			opts.Offset = &deploymentsGetAgentHistoryOffset
+			opts.Offset = &deploymentsHistoryOffset
 		}
 
 		sp := tui.StartSpinner("Get Agent Deployment History")
-		result, err := client.Agents.Deployments.GetAgentHistory(ctx, agentId, name, opts)
+		result, err := client.Agents.Deployments.History(ctx, agentId, name, opts)
 		sp.Stop()
 		if err != nil {
 			return err
@@ -50,8 +50,8 @@ Arguments:
 }
 
 func init() {
-	deploymentsCmd.AddCommand(deploymentsGetAgentHistoryCmd)
+	deploymentsCmd.AddCommand(deploymentsHistoryCmd)
 
-	deploymentsGetAgentHistoryCmd.Flags().Int64VarP(&deploymentsGetAgentHistoryLimit, "limit", "", 100, "Maximum number of items to return")
-	deploymentsGetAgentHistoryCmd.Flags().Int64VarP(&deploymentsGetAgentHistoryOffset, "offset", "", 0, "Number of items to skip")
+	deploymentsHistoryCmd.Flags().Int64VarP(&deploymentsHistoryLimit, "limit", "", 100, "Maximum number of items to return")
+	deploymentsHistoryCmd.Flags().Int64VarP(&deploymentsHistoryOffset, "offset", "", 0, "Number of items to skip")
 }

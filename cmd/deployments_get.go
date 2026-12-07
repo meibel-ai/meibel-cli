@@ -8,8 +8,8 @@ import (
 	"github.com/meibel-ai/meibel-cli/internal/tui"
 )
 
-var deploymentsGetAgentCmd = &cobra.Command{
-	Use:   "get-agent <agent-id> <name>",
+var deploymentsGetCmd = &cobra.Command{
+	Use:   "get <agent-id> <name>",
 	Short: "Get Agent Deployment",
 	Long:  `Get Agent Deployment
 
@@ -17,7 +17,7 @@ Arguments:
   agent-id: The agent's permanent id ('agent_id' on the agent); a version id is not accepted here.
   name: The deployment's name.`,
 	Args:  cobra.ExactArgs(2),
-	Example: "meibel agents deployments get-agent <agent-id> <name>",
+	Example: "meibel agents deployments get <agent-id> <name>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 
@@ -25,7 +25,7 @@ Arguments:
 		name := args[1]
 
 		sp := tui.StartSpinner("Get Agent Deployment")
-		result, err := client.Agents.Deployments.GetAgent(ctx, agentId, name)
+		result, err := client.Agents.Deployments.Get(ctx, agentId, name)
 		sp.Stop()
 		if err != nil {
 			return err
@@ -36,6 +36,6 @@ Arguments:
 }
 
 func init() {
-	deploymentsCmd.AddCommand(deploymentsGetAgentCmd)
+	deploymentsCmd.AddCommand(deploymentsGetCmd)
 
 }

@@ -10,27 +10,27 @@ import (
 )
 
 var (
-	deploymentsDeleteAgentChangeNote string
-	deploymentsDeleteAgentForce bool
+	deploymentsDeleteChangeNote string
+	deploymentsDeleteForce bool
 )
 
-var deploymentsDeleteAgentCmd = &cobra.Command{
-	Use:   "delete-agent <agent-id> <name>",
+var deploymentsDeleteCmd = &cobra.Command{
+	Use:   "delete <agent-id> <name>",
 	Short: "Delete Agent Deployment",
-	Long:  `Delete a deployment. The system deployment is deleted only with its agent.
+	Long:  `Delete a deployment.
 
 Arguments:
   agent-id: The agent's permanent id ('agent_id' on the agent); a version id is not accepted here.
   name: The deployment's name.`,
 	Args:  cobra.ExactArgs(2),
-	Example: "meibel agents deployments delete-agent <agent-id> <name> --change-note=<value>",
+	Example: "meibel agents deployments delete <agent-id> <name> --change-note=<value>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 
 		agentId := args[0]
 		name := args[1]
 
-		if !deploymentsDeleteAgentForce {
+		if !deploymentsDeleteForce {
 			fmt.Print("Are you sure? [y/N] ")
 			var confirm string
 			fmt.Scanln(&confirm)
@@ -40,13 +40,13 @@ Arguments:
 			}
 		}
 
-		opts := &sdk.DeploymentsDeleteAgentOptions{}
+		opts := &sdk.DeploymentsDeleteOptions{}
 		if cmd.Flags().Changed("change-note") {
-			opts.ChangeNote = &deploymentsDeleteAgentChangeNote
+			opts.ChangeNote = &deploymentsDeleteChangeNote
 		}
 
 		sp := tui.StartSpinner("Delete Agent Deployment")
-		err := client.Agents.Deployments.DeleteAgent(ctx, agentId, name, opts)
+		err := client.Agents.Deployments.Delete(ctx, agentId, name, opts)
 		sp.Stop()
 		if err != nil {
 			return err
@@ -58,8 +58,8 @@ Arguments:
 }
 
 func init() {
-	deploymentsCmd.AddCommand(deploymentsDeleteAgentCmd)
+	deploymentsCmd.AddCommand(deploymentsDeleteCmd)
 
-	deploymentsDeleteAgentCmd.Flags().StringVarP(&deploymentsDeleteAgentChangeNote, "change-note", "", "", "Why, recorded in the history")
-	deploymentsDeleteAgentCmd.Flags().BoolVarP(&deploymentsDeleteAgentForce, "force", "f", false, "skip confirmation prompt")
+	deploymentsDeleteCmd.Flags().StringVarP(&deploymentsDeleteChangeNote, "change-note", "", "", "Why, recorded in the history")
+	deploymentsDeleteCmd.Flags().BoolVarP(&deploymentsDeleteForce, "force", "f", false, "skip confirmation prompt")
 }

@@ -15,12 +15,12 @@ import (
 )
 
 var (
-	versionsRestoreAgentData string
-	versionsRestoreAgentInteractive bool
+	versionsRestoreData string
+	versionsRestoreInteractive bool
 )
 
-var versionsRestoreAgentCmd = &cobra.Command{
-	Use:   "restore-agent <agent-id> <version>",
+var versionsRestoreCmd = &cobra.Command{
+	Use:   "restore <agent-id> <version>",
 	Short: "Restore Agent Version",
 	Long:  `Make a version the agent's current version, so the next save builds on it. It copies nothing
 and moves no deployment.
@@ -29,7 +29,7 @@ Arguments:
   agent-id: The agent's permanent id ('agent_id' on the agent); a version id is not accepted here.
   version: A version of the agent: its id, its number, or "latest" (the newest saved version).`,
 	Args:  cobra.ExactArgs(2),
-	Example: "meibel agents versions restore-agent <agent-id> <version>",
+	Example: "meibel agents versions restore <agent-id> <version>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 
@@ -38,11 +38,11 @@ Arguments:
 
 		var body sdk.RestoreAgentVersionRequest
 
-		if versionsRestoreAgentData != "" {
-			if err := json.Unmarshal([]byte(versionsRestoreAgentData), &body); err != nil {
+		if versionsRestoreData != "" {
+			if err := json.Unmarshal([]byte(versionsRestoreData), &body); err != nil {
 				return fmt.Errorf("invalid JSON data: %w", err)
 			}
-		} else if versionsRestoreAgentInteractive || term.IsTerminal(int(os.Stdin.Fd())) {
+		} else if versionsRestoreInteractive || term.IsTerminal(int(os.Stdin.Fd())) {
 			// Interactive form
 			form := huh.NewForm(
 				huh.NewGroup(
@@ -57,7 +57,7 @@ Arguments:
 		}
 
 		sp := tui.StartSpinner("Restore Agent Version")
-		result, err := client.Agents.Versions.RestoreAgent(ctx, agentId, version, &body)
+		result, err := client.Agents.Versions.Restore(ctx, agentId, version, &body)
 		sp.Stop()
 		if err != nil {
 			return err
@@ -68,8 +68,8 @@ Arguments:
 }
 
 func init() {
-	versionsCmd.AddCommand(versionsRestoreAgentCmd)
+	versionsCmd.AddCommand(versionsRestoreCmd)
 
-	versionsRestoreAgentCmd.Flags().StringVarP(&versionsRestoreAgentData, "data", "d", "", "JSON data for the request body")
-	versionsRestoreAgentCmd.Flags().BoolVarP(&versionsRestoreAgentInteractive, "interactive", "i", false, "use interactive form input")
+	versionsRestoreCmd.Flags().StringVarP(&versionsRestoreData, "data", "d", "", "JSON data for the request body")
+	versionsRestoreCmd.Flags().BoolVarP(&versionsRestoreInteractive, "interactive", "i", false, "use interactive form input")
 }

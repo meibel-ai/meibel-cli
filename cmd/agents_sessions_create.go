@@ -22,7 +22,7 @@ var (
 var agentsSessionsCreateCmd = &cobra.Command{
 	Use:   "create <agent-id>",
 	Short: "Create Session",
-	Long:  `Start a session with the agent. With a 'deployment' (by name), that deployment runs; with a 'version' (an id, a number or "latest"), that version runs. With neither, the agent's system deployment runs, so an application's behaviour changes only when someone deploys. An agent that was never deployed has no system deployment: the call is refused (409 'agent_not_deployed'); pass 'version: "latest"' to run the newest saved version. Recorded as source 'api', owned by the caller.
+	Long:  `Start a session with the agent. Name what runs: a 'deployment' (by name), so an application's behaviour changes only when someone repoints that deployment, or a 'version' (an id, a number or "latest", the newest saved version). Naming neither is refused (422 'deployment_or_version_required'); naming both is refused (422). Recorded as source 'api', owned by the caller.
 
 With a version id (deprecated): starts a session on that version, as before; 'deployment' and 'version' are refused (422).
 
