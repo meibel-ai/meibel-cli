@@ -2,7 +2,7 @@
   "version": "1.0",
   "forgeVersion": "0.1.0",
   "target": "go-cli",
-  "timestamp": "2026-12-07T17:54:02.965Z",
+  "timestamp": "2026-12-07T22:35:42.997Z",
   "files": [
     ".github/workflows/release.yml",
     ".goreleaser.yaml",
@@ -111,6 +111,9 @@
     "cmd/ingest_list_run_files.go",
     "cmd/ingest_list_runs.go",
     "cmd/ingest_trigger.go",
+    "cmd/integrations.go",
+    "cmd/integrations_get.go",
+    "cmd/integrations_list.go",
     "cmd/metadata_model_catalog.go",
     "cmd/metadata_model_catalog_get_entry.go",
     "cmd/metadata_model_catalog_list.go",

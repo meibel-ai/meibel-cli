@@ -2,7 +2,7 @@
 
 ## 2.1.0
 
-Generated from Meibel API 0.6.25. Compared with 2.0.12. Existing code keeps compiling: everything that changed shape keeps its published signature, and everything deprecated keeps working.
+Generated from Meibel API 0.6.25 (with integrations). Compared with 2.0.12. Existing code keeps compiling: everything that changed shape keeps its published signature, and everything deprecated keeps working. The one exception is the `database` and `web_crawl` datasource connectors, which never worked and are removed (see Datasource connectors).
 
 ### Agents by permanent id
 
@@ -19,6 +19,17 @@ With a permanent id:
 
 Two new sub-commands take the permanent id only: `agents versions` (`history`, `get` (by id or number), `restore`) and `agents deployments` (`list`, `create`, `get`, `update`, `delete`, `history`). A deployment is a named pin on one version, with its own session defaults and policies; it can be repointed, enabled and disabled.
 
+### Datasource connectors
+
+Datasource connectors are documented for the first time. A datasource's `connector` (`ConnectorConfig`) takes one of two types:
+
+- `integration`: the datasource reads from one of your integrations. Set `integration.integration_id`, optionally `integration.config_id` (a saved config; the integration's default config is used otherwise) and `integration.config` (a partial override). The integration decides the source, such as a database, a SaaS app or a web crawl. `integrations list` and `integrations get` return your integrations, with `can_back_datasource`, `sync_status` and their configs.
+- `cloud_storage`: the direct bucket connection, unchanged.
+
+Datasource responses report the connector as `ConnectorSummary`, which gains `integration` and the types `integration` and `file_upload`.
+
+**Removed:** the `database` and `web_crawl` connector types from the API; the CLI had no options for them. They never worked: requests that used them were not processed, so no working integration is affected. Use an `integration` connector for databases and web crawls.
+
 ### New endpoints
 
 | Endpoint | CLI command |
@@ -33,6 +44,8 @@ Two new sub-commands take the permanent id only: `agents versions` (`history`, `
 | `GET, POST /v2/agents/{agent_id}/deployments` | `agents deployments list, create` |
 | `GET, PATCH, DELETE /v2/agents/{agent_id}/deployments/{name}` | `agents deployments get, update, delete` |
 | `GET /v2/agents/{agent_id}/deployments/{name}/history` | `agents deployments history` |
+| `GET /v2/integrations` | `integrations list` |
+| `GET /v2/integrations/{integration_id}` | `integrations get` |
 | `GET /v2/sessions/{session_id}/outputs` | `sessions get-outputs` |
 | `POST /v2/sessions/{id}/run, /run/stream` | `agents sessions send-run, send-run-stream` |
 | `DELETE /v2/datasources/{id}/data-elements/{data_element_id}` | `datasources data-elements delete` |
