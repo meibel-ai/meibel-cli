@@ -14,7 +14,7 @@ var versionsGetAgentCmd = &cobra.Command{
 	Long:  `One version of the agent, with its full configuration.
 
 Arguments:
-  agent-id: The agent's permanent id.
+  agent-id: The agent's permanent id ('agent_id' on the agent); a version id is not accepted here.
   version: A version of the agent: its id, its number, or "latest" (the newest saved version).`,
 	Args:  cobra.ExactArgs(2),
 	Example: "meibel agents versions get-agent <agent-id> <version>",

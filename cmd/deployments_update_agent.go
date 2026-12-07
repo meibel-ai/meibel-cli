@@ -25,7 +25,7 @@ var deploymentsUpdateAgentCmd = &cobra.Command{
 	Long:  `Repoint, rename, enable, disable or change a deployment. Only the fields sent change.
 
 Arguments:
-  agent-id: The agent's permanent id.
+  agent-id: The agent's permanent id ('agent_id' on the agent); a version id is not accepted here.
   name: The deployment's name.`,
 	Args:  cobra.ExactArgs(2),
 	Example: "meibel agents deployments update-agent <agent-id> <name>",

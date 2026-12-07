@@ -26,7 +26,7 @@ var versionsRestoreAgentCmd = &cobra.Command{
 and moves no deployment.
 
 Arguments:
-  agent-id: The agent's permanent id.
+  agent-id: The agent's permanent id ('agent_id' on the agent); a version id is not accepted here.
   version: A version of the agent: its id, its number, or "latest" (the newest saved version).`,
 	Args:  cobra.ExactArgs(2),
 	Example: "meibel agents versions restore-agent <agent-id> <version>",

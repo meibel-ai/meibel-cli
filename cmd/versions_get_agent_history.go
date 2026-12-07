@@ -14,7 +14,7 @@ var versionsGetAgentHistoryCmd = &cobra.Command{
 	Long:  `The agent's change history, newest first: saves, restores and publishes, with who and why.
 
 Arguments:
-  agent-id: The agent's permanent id.`,
+  agent-id: The agent's permanent id ('agent_id' on the agent); a version id is not accepted here.`,
 	Args:  cobra.ExactArgs(1),
 	Example: "meibel agents versions get-agent-history <agent-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {

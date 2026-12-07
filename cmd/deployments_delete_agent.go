@@ -20,7 +20,7 @@ var deploymentsDeleteAgentCmd = &cobra.Command{
 	Long:  `Delete a deployment. The system deployment is deleted only with its agent.
 
 Arguments:
-  agent-id: The agent's permanent id.
+  agent-id: The agent's permanent id ('agent_id' on the agent); a version id is not accepted here.
   name: The deployment's name.`,
 	Args:  cobra.ExactArgs(2),
 	Example: "meibel agents deployments delete-agent <agent-id> <name> --change-note=<value>",

@@ -14,7 +14,7 @@ var deploymentsGetAgentCmd = &cobra.Command{
 	Long:  `Get Agent Deployment
 
 Arguments:
-  agent-id: The agent's permanent id.
+  agent-id: The agent's permanent id ('agent_id' on the agent); a version id is not accepted here.
   name: The deployment's name.`,
 	Args:  cobra.ExactArgs(2),
 	Example: "meibel agents deployments get-agent <agent-id> <name>",

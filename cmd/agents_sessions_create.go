@@ -22,15 +22,14 @@ var (
 var agentsSessionsCreateCmd = &cobra.Command{
 	Use:   "create <agent-id>",
 	Short: "Create Session",
-	Long:  `**Deprecated.** Use 'POST /agents/id/{agent_id}/sessions with "version"' instead. See the migration guide: https://docs.meibel.ai/api-reference/guides/migrate-agents-permanent-id
+	Long:  `Start a session with the agent. With a 'deployment' (by name), that deployment runs; with a 'version' (an id, a number or "latest"), that version runs. With neither, the agent's system deployment runs, so an application's behaviour changes only when someone deploys. An agent that was never deployed has no system deployment: the call is refused (409 'agent_not_deployed'); pass 'version: "latest"' to run the newest saved version. Recorded as source 'api', owned by the caller.
 
-Start a session on one version (by version id).
+With a version id (deprecated): starts a session on that version, as before; 'deployment' and 'version' are refused (422).
 
 Arguments:
-  agent-id: required`,
+  agent-id: The agent's permanent id ('agent_id' on the agent). A version id ('id') is still accepted here and behaves exactly as before; that use is deprecated, and responses to it carry the 'Deprecation' and 'Link' headers (RFC 9745). See the migration guide: https://docs.meibel.ai/api-ref-guides/migrate-agents-permanent-id`,
 	Args:  cobra.ExactArgs(1),
 	Example: "meibel agents agents-sessions create <agent-id>",
-	Deprecated: "use POST /agents/id/{agent_id}/sessions with \"version\" instead",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

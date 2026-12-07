@@ -18,15 +18,14 @@ var (
 var agentsListVersionsCmd = &cobra.Command{
 	Use:   "list-versions <agent-id>",
 	Short: "List Agent Versions",
-	Long:  `**Deprecated.** Use 'GET /agents/id/{agent_id}/versions' instead. See the migration guide: https://docs.meibel.ai/api-reference/guides/migrate-agents-permanent-id
+	Long:  `The agent's versions, newest first, each with whether it is published. For version numbers, the change history and restore, see '/agents/{agent_id}/versions/history' and '/agents/{agent_id}/versions/{version}'.
 
-The versions of the agent this version belongs to.
+With a version id (deprecated): the versions of the agent that version belongs to, as before.
 
 Arguments:
-  agent-id: required`,
+  agent-id: The agent's permanent id ('agent_id' on the agent). A version id ('id') is still accepted here and behaves exactly as before; that use is deprecated, and responses to it carry the 'Deprecation' and 'Link' headers (RFC 9745). See the migration guide: https://docs.meibel.ai/api-ref-guides/migrate-agents-permanent-id`,
 	Args:  cobra.ExactArgs(1),
 	Example: "meibel agents list-versions <agent-id> --published=<value> --offset=<value>",
-	Deprecated: "use \"list-agent-by-id\" instead",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

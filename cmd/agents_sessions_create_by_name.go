@@ -22,7 +22,7 @@ var (
 var agentsSessionsCreateByNameCmd = &cobra.Command{
 	Use:   "create-by-name <name>",
 	Short: "Create Session By Name",
-	Long:  `**Deprecated.** Use 'POST /agents/id/{agent_id}/sessions' instead. See the migration guide: https://docs.meibel.ai/api-reference/guides/migrate-agents-permanent-id
+	Long:  `**Deprecated.** Use 'POST /agents/{agent_id}/sessions' instead. See the migration guide: https://docs.meibel.ai/api-ref-guides/migrate-agents-permanent-id
 
 Start a session against the latest published version of an agent by name.
 
@@ -32,7 +32,7 @@ Arguments:
   name: required`,
 	Args:  cobra.ExactArgs(1),
 	Example: "meibel agents agents-sessions create-by-name <name>",
-	Deprecated: "use \"create-by-id\" instead",
+	Deprecated: "use \"create\" instead",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

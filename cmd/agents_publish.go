@@ -23,7 +23,7 @@ var (
 var agentsPublishCmd = &cobra.Command{
 	Use:   "publish <agent-id>",
 	Short: "Publish Agent",
-	Long:  `**Deprecated.** Use 'PUT /agents/id/{agent_id}/system-deployment' instead. See the migration guide: https://docs.meibel.ai/api-reference/guides/migrate-agents-permanent-id
+	Long:  `**Deprecated.** Use 'PUT /agents/{agent_id}/system-deployment' instead. See the migration guide: https://docs.meibel.ai/api-ref-guides/migrate-agents-permanent-id
 
 Publish a version (by version id).
 

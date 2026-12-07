@@ -20,7 +20,7 @@ var deploymentsGetAgentHistoryCmd = &cobra.Command{
 	Long:  `Every change to the deployment, newest first.
 
 Arguments:
-  agent-id: The agent's permanent id.
+  agent-id: The agent's permanent id ('agent_id' on the agent); a version id is not accepted here.
   name: The deployment's name.`,
 	Args:  cobra.ExactArgs(2),
 	Example: "meibel agents deployments get-agent-history <agent-id> <name> --limit=<value> --offset=<value>",

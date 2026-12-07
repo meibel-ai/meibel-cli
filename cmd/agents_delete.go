@@ -15,15 +15,14 @@ var (
 var agentsDeleteCmd = &cobra.Command{
 	Use:   "delete <agent-id>",
 	Short: "Delete Agent",
-	Long:  `**Deprecated.** Use 'DELETE /agents/id/{agent_id}' instead. See the migration guide: https://docs.meibel.ai/api-reference/guides/migrate-agents-permanent-id
+	Long:  `Delete the agent with all its versions, deployments and shares. Refused (409 'agent_has_enabled_deployments') while any deployment other than the system deployment is enabled: disable those first.
 
-Delete one version (by version id).
+With a version id (deprecated): deletes that one version, as before.
 
 Arguments:
-  agent-id: required`,
+  agent-id: The agent's permanent id ('agent_id' on the agent). A version id ('id') is still accepted here and behaves exactly as before; that use is deprecated, and responses to it carry the 'Deprecation' and 'Link' headers (RFC 9745). See the migration guide: https://docs.meibel.ai/api-ref-guides/migrate-agents-permanent-id`,
 	Args:  cobra.ExactArgs(1),
 	Example: "meibel agents delete <agent-id>",
-	Deprecated: "use \"delete-by-id\" instead",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

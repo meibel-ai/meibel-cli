@@ -25,7 +25,7 @@ var deploymentsCreateAgentCmd = &cobra.Command{
 	Long:  `Create a deployment of the agent on one of its versions.
 
 Arguments:
-  agent-id: The agent's permanent id.`,
+  agent-id: The agent's permanent id ('agent_id' on the agent); a version id is not accepted here.`,
 	Args:  cobra.ExactArgs(1),
 	Example: "meibel agents deployments create-agent <agent-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {

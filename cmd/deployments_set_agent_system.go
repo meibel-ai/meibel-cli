@@ -26,7 +26,7 @@ var deploymentsSetAgentSystemCmd = &cobra.Command{
 also publishes that version, so calls by agent name run the same version.
 
 Arguments:
-  agent-id: The agent's permanent id.`,
+  agent-id: The agent's permanent id ('agent_id' on the agent); a version id is not accepted here.`,
 	Args:  cobra.ExactArgs(1),
 	Example: "meibel agents deployments set-agent-system <agent-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
