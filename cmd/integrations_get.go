@@ -19,7 +19,7 @@ var integrationsGetCmd = &cobra.Command{
 	Long:  `Get Integration
 
 Arguments:
-  integration-id: required`,
+  integration-id: Integration id, from GET /integrations`,
 	Args:  cobra.ExactArgs(1),
 	Example: "meibel integrations get <integration-id> --config-id=<value>",
 	RunE: func(cmd *cobra.Command, args []string) error {
