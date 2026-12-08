@@ -28,7 +28,7 @@ Arguments:
 		jobId := args[0]
 
 		opts := &sdk.DocumentsGetResultOptions{}
-		if documentsGetResultFormat != "" {
+		if cmd.Flags().Changed("format") {
 			opts.Format = &documentsGetResultFormat
 		}
 

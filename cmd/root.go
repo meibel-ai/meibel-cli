@@ -27,6 +27,8 @@ var rootCmd = &cobra.Command{
 	Use:   "meibel",
 	Short: "meibel-ai-api CLI",
 	Long: `The Meibel API provides document parsing, datasource management, and AI agent orchestration. Read the docs at https://docs.meibel.ai to learn more.`,
+	SilenceUsage:  true,
+	SilenceErrors: true,
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 		// Initialize configuration
 		if err := config.Init(cfgFile); err != nil {

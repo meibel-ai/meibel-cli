@@ -21,6 +21,7 @@ import (
 
 var (
 	fileUploadsUploadAndListContentTriggerIngest bool
+	fileUploadsUploadAndListContentParsePriority string
 	fileUploadsUploadAndListContentFile string
 	fileUploadsUploadAndListContentTrace bool
 	fileUploadsUploadAndListContentBrowser bool
@@ -34,7 +35,7 @@ var fileUploadsUploadAndListContentCmd = &cobra.Command{
 Arguments:
   datasource-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel datasources file-uploads and-list-content <datasource-id> --trigger-ingest=<value>",
+	Example: "meibel datasources file-uploads and-list-content <datasource-id> --trigger-ingest=<value> --parse-priority=<value>",
 	Hidden: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
@@ -86,8 +87,12 @@ Arguments:
 		pr := upload.NewProgressReader(f, fi.Size(), "Uploading")
 
 		opts := &sdk.FileUploadsUploadAndListContentOptions{}
-		if fileUploadsUploadAndListContentTriggerIngest {
+		if cmd.Flags().Changed("trigger-ingest") {
 			opts.TriggerIngest = &fileUploadsUploadAndListContentTriggerIngest
+		}
+		if cmd.Flags().Changed("parse-priority") {
+			v := sdk.ParsePriority(fileUploadsUploadAndListContentParsePriority)
+			opts.ParsePriority = &v
 		}
 
 		result, err := client.Datasources.FileUploads.UploadAndListContent(ctx, datasourceId, pr, fileName, opts)
@@ -135,6 +140,7 @@ func init() {
 	fileUploadsCmd.AddCommand(fileUploadsUploadAndListContentCmd)
 
 	fileUploadsUploadAndListContentCmd.Flags().BoolVarP(&fileUploadsUploadAndListContentTriggerIngest, "trigger-ingest", "", false, "Start ingestion after upload completes. Returns ingest_url to poll for status.")
+	fileUploadsUploadAndListContentCmd.Flags().StringVarP(&fileUploadsUploadAndListContentParsePriority, "parse-priority", "", "", "With trigger_ingest: parse priority for this ingest only, overriding the datasource's own")
 	fileUploadsUploadAndListContentCmd.Flags().StringVarP(&fileUploadsUploadAndListContentFile, "file", "f", "", "path to file to upload (interactive picker if omitted)")
 	fileUploadsUploadAndListContentCmd.MarkFlagFilename("file")
 	fileUploadsUploadAndListContentCmd.Flags().BoolVar(&fileUploadsUploadAndListContentTrace, "trace", false, "stream parsing trace after upload")

@@ -30,31 +30,31 @@ var confidenceScoringListScoringJobsCmd = &cobra.Command{
 		ctx := context.Background()
 
 		opts := &sdk.ConfidenceScoringListScoringJobsOptions{}
-		if confidenceScoringListScoringJobsAgentName != "" {
+		if cmd.Flags().Changed("agent-name") {
 			opts.AgentName = &confidenceScoringListScoringJobsAgentName
 		}
-		if confidenceScoringListScoringJobsAgentVersion != "" {
+		if cmd.Flags().Changed("agent-version") {
 			opts.AgentVersion = &confidenceScoringListScoringJobsAgentVersion
 		}
-		if confidenceScoringListScoringJobsAgentSessionId != "" {
+		if cmd.Flags().Changed("agent-session-id") {
 			opts.AgentSessionId = &confidenceScoringListScoringJobsAgentSessionId
 		}
-		if confidenceScoringListScoringJobsAgentWorkflowName != "" {
+		if cmd.Flags().Changed("agent-workflow-name") {
 			opts.AgentWorkflowName = &confidenceScoringListScoringJobsAgentWorkflowName
 		}
-		if confidenceScoringListScoringJobsAgentWorkflowVersion != "" {
+		if cmd.Flags().Changed("agent-workflow-version") {
 			opts.AgentWorkflowVersion = &confidenceScoringListScoringJobsAgentWorkflowVersion
 		}
-		if confidenceScoringListScoringJobsAgentWorkflowSessionId != "" {
+		if cmd.Flags().Changed("agent-workflow-session-id") {
 			opts.AgentWorkflowSessionId = &confidenceScoringListScoringJobsAgentWorkflowSessionId
 		}
-		if confidenceScoringListScoringJobsToolId != "" {
+		if cmd.Flags().Changed("tool-id") {
 			opts.ToolId = &confidenceScoringListScoringJobsToolId
 		}
-		if confidenceScoringListScoringJobsToolInstanceId != "" {
+		if cmd.Flags().Changed("tool-instance-id") {
 			opts.ToolInstanceId = &confidenceScoringListScoringJobsToolInstanceId
 		}
-		if confidenceScoringListScoringJobsToolExecutionId != "" {
+		if cmd.Flags().Changed("tool-execution-id") {
 			opts.ToolExecutionId = &confidenceScoringListScoringJobsToolExecutionId
 		}
 

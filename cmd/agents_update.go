@@ -22,10 +22,12 @@ var (
 var agentsUpdateCmd = &cobra.Command{
 	Use:   "update <agent-id>",
 	Short: "Update Agent",
-	Long:  `Update Agent
+	Long:  `Save a new version of the agent from its current version. The new version becomes the agent's current version and Latest; no deployment moves. To build on an older version, restore it first ('POST /agents/{agent_id}/versions/{version}/restore'). Returns the new version's 'id', 'catalog_urn' and 'version' (its two-word name).
+
+With a version id (deprecated): saves a new version from that version, as before.
 
 Arguments:
-  agent-id: required`,
+  agent-id: The agent's permanent id ('agent_id' on the agent). A version id ('id') is still accepted here and behaves exactly as before; that use is deprecated, and responses to it carry the 'Deprecation' and 'Link' headers (RFC 9745). See the migration guide: https://docs.meibel.ai/api-ref-guides/migrate-agents-permanent-id`,
 	Args:  cobra.ExactArgs(1),
 	Example: "meibel agents update <agent-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {

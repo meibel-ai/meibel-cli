@@ -20,6 +20,7 @@ import (
 )
 
 var (
+	documentsParseIngest bool
 	documentsParseFile string
 	documentsParseTrace bool
 	documentsParseBrowser bool
@@ -29,8 +30,8 @@ var (
 var documentsParseCmd = &cobra.Command{
 	Use:   "parse",
 	Short: "Parse a document (async)",
-	Long:  `Upload a document for asynchronous parsing. Returns a job ID to track progress.`,
-	Example: "meibel documents parse",
+	Long:  `Upload a document for asynchronous parsing. Returns a job ID to track progress. The document is also added to the project's default datasource and ingested, unless ingest=false.`,
+	Example: "meibel documents parse --ingest=<value>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 
@@ -78,8 +79,18 @@ var documentsParseCmd = &cobra.Command{
 		fileName := filepath.Base(documentsParseFile)
 		pr := upload.NewProgressReader(f, fi.Size(), "Uploading")
 
+		opts := &sdk.DocumentsParseOptions{}
+		if cmd.Flags().Changed("ingest") {
+			opts.Ingest = &documentsParseIngest
+		}
+
+		syncOpts := &sdk.DocumentsProcessOptions{}
+		if cmd.Flags().Changed("ingest") {
+			syncOpts.Ingest = &documentsParseIngest
+		}
+
 		if documentsParseWait {
-			result, err := client.Documents.SubmitDeepTransform(ctx, sdk.DocumentsSubmitDeepTransformOptions{File: documentsParseFile})
+			result, err := client.Documents.Process(ctx, pr, fileName, syncOpts)
 			pr.Done()
 			if err != nil {
 				return err
@@ -101,10 +112,13 @@ var documentsParseCmd = &cobra.Command{
 				}
 			}
 
-			return output.Print(result)
+			if !output.PrintMarkdown(result, "result") {
+				return output.Print(result)
+			}
+			return nil
 		}
 
-		result, err := client.Documents.Parse(ctx, pr, fileName)
+		result, err := client.Documents.ParseWithOptions(ctx, pr, fileName, opts)
 		pr.Done()
 		if err != nil {
 			return err
@@ -148,6 +162,7 @@ var documentsParseCmd = &cobra.Command{
 func init() {
 	documentsCmd.AddCommand(documentsParseCmd)
 
+	documentsParseCmd.Flags().BoolVarP(&documentsParseIngest, "ingest", "", true, "Set to false to skip adding the document to the project's default datasource and ingesting it")
 	documentsParseCmd.Flags().StringVarP(&documentsParseFile, "file", "f", "", "path to file to upload (interactive picker if omitted)")
 	documentsParseCmd.MarkFlagFilename("file")
 	documentsParseCmd.Flags().BoolVar(&documentsParseTrace, "trace", false, "stream parsing trace after upload")

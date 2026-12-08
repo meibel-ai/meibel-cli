@@ -17,6 +17,7 @@ var (
 	agentsListPublishedOnly bool
 	agentsListDatasourceId string
 	agentsListArtifactSchemaId string
+	agentsListTag string
 )
 
 var agentsListCmd = &cobra.Command{
@@ -28,26 +29,29 @@ var agentsListCmd = &cobra.Command{
 		ctx := context.Background()
 
 		opts := &sdk.AgentsListOptions{}
-		if agentsListOffset != 0 {
+		if cmd.Flags().Changed("offset") {
 			opts.Offset = &agentsListOffset
 		}
-		if agentsListLimit != 0 {
+		if cmd.Flags().Changed("limit") {
 			opts.Limit = &agentsListLimit
 		}
-		if agentsListSortBy != "" {
+		if cmd.Flags().Changed("sort-by") {
 			opts.SortBy = &agentsListSortBy
 		}
-		if agentsListSortOrder != "" {
+		if cmd.Flags().Changed("sort-order") {
 			opts.SortOrder = &agentsListSortOrder
 		}
-		if agentsListPublishedOnly {
+		if cmd.Flags().Changed("published-only") {
 			opts.PublishedOnly = &agentsListPublishedOnly
 		}
-		if agentsListDatasourceId != "" {
+		if cmd.Flags().Changed("datasource-id") {
 			opts.DatasourceId = &agentsListDatasourceId
 		}
-		if agentsListArtifactSchemaId != "" {
+		if cmd.Flags().Changed("artifact-schema-id") {
 			opts.ArtifactSchemaId = &agentsListArtifactSchemaId
+		}
+		if cmd.Flags().Changed("tag") {
+			opts.Tag = &agentsListTag
 		}
 
 		iter := client.Agents.List(ctx, opts)
@@ -62,7 +66,7 @@ var agentsListCmd = &cobra.Command{
 			return err
 		}
 
-		return output.Print(items, "name", "type", "llm_model", "last_execution_status")
+		return output.Print(items)
 	},
 }
 
@@ -76,4 +80,5 @@ func init() {
 	agentsListCmd.Flags().BoolVarP(&agentsListPublishedOnly, "published-only", "", false, "If true, return only published agents (latest published version per name)")
 	agentsListCmd.Flags().StringVarP(&agentsListDatasourceId, "datasource-id", "", "", "Return only agents whose latest version uses this datasource ID")
 	agentsListCmd.Flags().StringVarP(&agentsListArtifactSchemaId, "artifact-schema-id", "", "", "Return only agents whose latest version produces this artifact (catalog URN)")
+	agentsListCmd.Flags().StringVarP(&agentsListTag, "tag", "", "", "Return only agents whose latest version carries this tag (e.g. 'batch-agent', 'batch-definition:<id>')")
 }

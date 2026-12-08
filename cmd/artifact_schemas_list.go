@@ -11,7 +11,7 @@ import (
 
 var (
 	artifactSchemasListOffset int64
-	artifactSchemasListLimit string
+	artifactSchemasListLimit int64
 	artifactSchemasListSortBy string
 	artifactSchemasListSortOrder string
 )
@@ -25,16 +25,16 @@ var artifactSchemasListCmd = &cobra.Command{
 		ctx := context.Background()
 
 		opts := &sdk.ArtifactSchemasListOptions{}
-		if artifactSchemasListOffset != 0 {
+		if cmd.Flags().Changed("offset") {
 			opts.Offset = &artifactSchemasListOffset
 		}
-		if artifactSchemasListLimit != "" {
+		if cmd.Flags().Changed("limit") {
 			opts.Limit = &artifactSchemasListLimit
 		}
-		if artifactSchemasListSortBy != "" {
+		if cmd.Flags().Changed("sort-by") {
 			opts.SortBy = &artifactSchemasListSortBy
 		}
-		if artifactSchemasListSortOrder != "" {
+		if cmd.Flags().Changed("sort-order") {
 			opts.SortOrder = &artifactSchemasListSortOrder
 		}
 
@@ -58,7 +58,7 @@ func init() {
 	artifactSchemasCmd.AddCommand(artifactSchemasListCmd)
 
 	artifactSchemasListCmd.Flags().Int64VarP(&artifactSchemasListOffset, "offset", "", 0, "Number of items to skip")
-	artifactSchemasListCmd.Flags().StringVarP(&artifactSchemasListLimit, "limit", "", "", "Maximum number of items to return")
+	artifactSchemasListCmd.Flags().Int64VarP(&artifactSchemasListLimit, "limit", "", 0, "Maximum number of items to return")
 	artifactSchemasListCmd.Flags().StringVarP(&artifactSchemasListSortBy, "sort-by", "", "", "Field to sort by: created_at, name, display_name")
 	artifactSchemasListCmd.Flags().StringVarP(&artifactSchemasListSortOrder, "sort-order", "", "", "Sort order: asc or desc")
 }

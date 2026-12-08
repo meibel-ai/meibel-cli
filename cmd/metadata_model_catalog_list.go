@@ -22,7 +22,7 @@ var metadataModelCatalogListCmd = &cobra.Command{
 		ctx := context.Background()
 
 		opts := &sdk.MetadataModelCatalogListOptions{}
-		if metadataModelCatalogListScope != "" {
+		if cmd.Flags().Changed("scope") {
 			opts.Scope = &metadataModelCatalogListScope
 		}
 

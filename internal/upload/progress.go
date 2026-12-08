@@ -68,6 +68,10 @@ func (pr *ProgressReader) render(pct int) {
 }
 
 // Done prints a newline after the progress bar completes.
+// Safe on a nil reader, so callers with an optional file need no guard.
 func (pr *ProgressReader) Done() {
+	if pr == nil {
+		return
+	}
 	fmt.Fprintln(os.Stderr)
 }

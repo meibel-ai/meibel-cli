@@ -21,17 +21,17 @@ import (
 
 var (
 	documentsProcessFormat string
+	documentsProcessIngest bool
 	documentsProcessFile string
 	documentsProcessTrace bool
 	documentsProcessBrowser bool
-	documentsProcessWait bool
 )
 
 var documentsProcessCmd = &cobra.Command{
 	Use:   "process",
 	Short: "Parse a document (sync)",
-	Long:  `Upload a document and block until parsing is complete. Returns the full parsed result.`,
-	Example: "meibel documents process --format=<value>",
+	Long:  `Upload a document and block until parsing is complete. Returns the full parsed result. The document is also added to the project's default datasource and ingested, unless ingest=false.`,
+	Example: "meibel documents process --format=<value> --ingest=<value>",
 	Hidden: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
@@ -81,34 +81,11 @@ var documentsProcessCmd = &cobra.Command{
 		pr := upload.NewProgressReader(f, fi.Size(), "Uploading")
 
 		opts := &sdk.DocumentsProcessOptions{}
-		if documentsProcessFormat != "" {
+		if cmd.Flags().Changed("format") {
 			opts.Format = &documentsProcessFormat
 		}
-
-		if documentsProcessWait {
-			result, err := client.Documents.SubmitDeepTransform(ctx, sdk.DocumentsSubmitDeepTransformOptions{File: documentsProcessFile})
-			pr.Done()
-			if err != nil {
-				return err
-			}
-
-			type jobResult struct {
-				JobID string `json:"job_id"`
-			}
-			var jr jobResult
-			b, _ := json.Marshal(result)
-			json.Unmarshal(b, &jr)
-
-			if documentsProcessBrowser && jr.JobID != "" {
-				consoleURL := deriveConsoleURL(config.GetString("base_url"))
-				projectID := config.GetString("project_id")
-				if consoleURL != "" && projectID != "" {
-					url := fmt.Sprintf("%s/projects/%s/documents/%s", consoleURL, projectID, jr.JobID)
-					openBrowser(url)
-				}
-			}
-
-			return output.Print(result)
+		if cmd.Flags().Changed("ingest") {
+			opts.Ingest = &documentsProcessIngest
 		}
 
 		result, err := client.Documents.Process(ctx, pr, fileName, opts)
@@ -159,9 +136,9 @@ func init() {
 	documentsCmd.AddCommand(documentsProcessCmd)
 
 	documentsProcessCmd.Flags().StringVarP(&documentsProcessFormat, "format", "", "markdown", "Result format: markdown, annotated, docling, json")
+	documentsProcessCmd.Flags().BoolVarP(&documentsProcessIngest, "ingest", "", true, "Set to false to skip adding the document to the project's default datasource and ingesting it")
 	documentsProcessCmd.Flags().StringVarP(&documentsProcessFile, "file", "f", "", "path to file to upload (interactive picker if omitted)")
 	documentsProcessCmd.MarkFlagFilename("file")
 	documentsProcessCmd.Flags().BoolVar(&documentsProcessTrace, "trace", false, "stream parsing trace after upload")
 	documentsProcessCmd.Flags().BoolVar(&documentsProcessBrowser, "browser", false, "open trace in console")
-	documentsProcessCmd.Flags().BoolVar(&documentsProcessWait, "wait", false, "wait for parsing to complete (synchronous)")
 }

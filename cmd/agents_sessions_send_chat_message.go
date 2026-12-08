@@ -22,12 +22,13 @@ var (
 var agentsSessionsSendChatMessageCmd = &cobra.Command{
 	Use:   "send-chat-message <session-id>",
 	Short: "Send Chat Message",
-	Long:  `Send Chat Message
+	Long:  `DEPRECATED — use 'POST /{session_id}/run'. Behavior is identical.
 
 Arguments:
   session-id: required`,
 	Args:  cobra.ExactArgs(1),
 	Example: "meibel agents agents-sessions send-chat-message <session-id>",
+	Deprecated: "use \"send-run\" instead",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

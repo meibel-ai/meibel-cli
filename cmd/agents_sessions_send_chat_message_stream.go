@@ -3,89 +3,82 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
 
 	"github.com/spf13/cobra"
-	"github.com/charmbracelet/huh"
-	"golang.org/x/term"
 	"github.com/meibel-ai/meibel-cli/internal/tui"
 	"github.com/meibel-ai/meibel-cli/internal/upload"
 	"github.com/meibel-ai/meibel-cli/internal/pathutil"
+	sdk "github.com/meibel-ai/meibel-go/v2"
 )
 
 var (
 	agentsSessionsSendChatMessageStreamFile string
 	agentsSessionsSendChatMessageStreamUserMessage string
-	agentsSessionsSendChatMessageStreamTimeoutSeconds string
-	agentsSessionsSendChatMessageStreamIncludeThinking string
-	agentsSessionsSendChatMessageStreamIncludeToolActivity string
-	agentsSessionsSendChatMessageStreamFiles string
+	agentsSessionsSendChatMessageStreamTimeoutSeconds int64
+	agentsSessionsSendChatMessageStreamIncludeThinking bool
+	agentsSessionsSendChatMessageStreamIncludeToolActivity bool
+	agentsSessionsSendChatMessageStreamPages []string
 )
 
 var agentsSessionsSendChatMessageStreamCmd = &cobra.Command{
 	Use:   "send-chat-message-stream <session-id>",
 	Short: "Send a chat message with file attachments and stream the response via SSE",
-	Long:  `Send a chat message with file attachments and stream the response via SSE
+	Long:  `DEPRECATED — streams accumulated chunks. Use 'POST /{session_id}/run/stream',
+which streams incremental deltas by default. Behavior is unchanged from before.
 
 Arguments:
   session-id: required`,
 	Args:  cobra.ExactArgs(1),
 	Example: "meibel agents agents-sessions send-chat-message-stream <session-id>",
+	Deprecated: "use \"send-run-stream\" instead",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 
 		sessionId := args[0]
 
-		if agentsSessionsSendChatMessageStreamFile == "" && term.IsTerminal(int(os.Stdin.Fd())) {
-			if err := huh.NewForm(huh.NewGroup(
-				huh.NewInput().
-					Title("File path").
-					Description("Paste or type a path — leave blank to browse").
-					Value(&agentsSessionsSendChatMessageStreamFile),
-			)).Run(); err != nil {
-				return err
+		var fileReader io.Reader
+		var pr *upload.ProgressReader
+		fileName := ""
+		if agentsSessionsSendChatMessageStreamFile != "" {
+			f, err := os.Open(pathutil.Expand(agentsSessionsSendChatMessageStreamFile))
+			if err != nil {
+				return fmt.Errorf("failed to open file: %w", err)
 			}
-			agentsSessionsSendChatMessageStreamFile = pathutil.Expand(agentsSessionsSendChatMessageStreamFile)
+			defer f.Close()
+			fi, err := f.Stat()
+			if err != nil {
+				return fmt.Errorf("failed to stat file: %w", err)
+			}
+			fileName = filepath.Base(agentsSessionsSendChatMessageStreamFile)
+			pr = upload.NewProgressReader(f, fi.Size(), "Uploading")
+			fileReader = pr
 		}
 
-		if agentsSessionsSendChatMessageStreamFile == "" {
-			picker := huh.NewFilePicker().
-				Title("Select a file").
-				CurrentDirectory(pathutil.StartDir()).
-				FileAllowed(true).
-				DirAllowed(false).
-				ShowHidden(false).
-				ShowSize(true).
-				ShowPermissions(false).
-				Height(15).
-				Value(&agentsSessionsSendChatMessageStreamFile)
-			if err := huh.NewForm(huh.NewGroup(picker)).Run(); err != nil {
-				return err
-			}
-			if agentsSessionsSendChatMessageStreamFile == "" {
-				return fmt.Errorf("no file selected")
-			}
+		var agentsSessionsSendChatMessageStreamUserMessageArg *string
+		if cmd.Flags().Changed("user-message") {
+			agentsSessionsSendChatMessageStreamUserMessageArg = &agentsSessionsSendChatMessageStreamUserMessage
 		}
-
-		f, err := os.Open(agentsSessionsSendChatMessageStreamFile)
-		if err != nil {
-			return fmt.Errorf("failed to open file: %w", err)
+		var agentsSessionsSendChatMessageStreamTimeoutSecondsArg *int64
+		if cmd.Flags().Changed("timeout-seconds") {
+			agentsSessionsSendChatMessageStreamTimeoutSecondsArg = &agentsSessionsSendChatMessageStreamTimeoutSeconds
 		}
-		defer f.Close()
-
-		fi, err := f.Stat()
-		if err != nil {
-			return fmt.Errorf("failed to stat file: %w", err)
+		var agentsSessionsSendChatMessageStreamIncludeThinkingArg *bool
+		if cmd.Flags().Changed("include-thinking") {
+			agentsSessionsSendChatMessageStreamIncludeThinkingArg = &agentsSessionsSendChatMessageStreamIncludeThinking
 		}
-		fileName := filepath.Base(agentsSessionsSendChatMessageStreamFile)
-		pr := upload.NewProgressReader(f, fi.Size(), "Uploading")
+		var agentsSessionsSendChatMessageStreamIncludeToolActivityArg *bool
+		if cmd.Flags().Changed("include-tool-activity") {
+			agentsSessionsSendChatMessageStreamIncludeToolActivityArg = &agentsSessionsSendChatMessageStreamIncludeToolActivity
+		}
 
 		ctx, cancel := signal.NotifyContext(ctx, os.Interrupt)
 		defer cancel()
 
-		stream, err := client.Agents.Sessions.SendChatMessageStream(ctx, sessionId, pr, fileName, agentsSessionsSendChatMessageStreamUserMessage, agentsSessionsSendChatMessageStreamTimeoutSeconds, agentsSessionsSendChatMessageStreamIncludeThinking, agentsSessionsSendChatMessageStreamIncludeToolActivity, agentsSessionsSendChatMessageStreamFiles)
+		stream, err := client.Agents.Sessions.SendChatMessageStreamWithParams(ctx, sessionId, &sdk.AgentsSessionsSendChatMessageStreamParams{Files: fileReader, FilesName: fileName, UserMessage: agentsSessionsSendChatMessageStreamUserMessageArg, TimeoutSeconds: agentsSessionsSendChatMessageStreamTimeoutSecondsArg, IncludeThinking: agentsSessionsSendChatMessageStreamIncludeThinkingArg, IncludeToolActivity: agentsSessionsSendChatMessageStreamIncludeToolActivityArg, Pages: agentsSessionsSendChatMessageStreamPages})
 		pr.Done()
 		if err != nil {
 			return err
@@ -99,11 +92,11 @@ Arguments:
 func init() {
 	agentsSessionsCmd.AddCommand(agentsSessionsSendChatMessageStreamCmd)
 
-	agentsSessionsSendChatMessageStreamCmd.Flags().StringVarP(&agentsSessionsSendChatMessageStreamFile, "file", "f", "", "path to file to upload (interactive picker if omitted)")
+	agentsSessionsSendChatMessageStreamCmd.Flags().StringVarP(&agentsSessionsSendChatMessageStreamFile, "file", "f", "", "path to a file to attach (optional)")
 	agentsSessionsSendChatMessageStreamCmd.MarkFlagFilename("file")
 	agentsSessionsSendChatMessageStreamCmd.Flags().StringVar(&agentsSessionsSendChatMessageStreamUserMessage, "user-message", "", "user message")
-	agentsSessionsSendChatMessageStreamCmd.Flags().StringVar(&agentsSessionsSendChatMessageStreamTimeoutSeconds, "timeout-seconds", "", "timeout seconds")
-	agentsSessionsSendChatMessageStreamCmd.Flags().StringVar(&agentsSessionsSendChatMessageStreamIncludeThinking, "include-thinking", "", "include thinking")
-	agentsSessionsSendChatMessageStreamCmd.Flags().StringVar(&agentsSessionsSendChatMessageStreamIncludeToolActivity, "include-tool-activity", "", "include tool activity")
-	agentsSessionsSendChatMessageStreamCmd.Flags().StringVar(&agentsSessionsSendChatMessageStreamFiles, "files", "", "files")
+	agentsSessionsSendChatMessageStreamCmd.Flags().Int64Var(&agentsSessionsSendChatMessageStreamTimeoutSeconds, "timeout-seconds", 0, "timeout seconds")
+	agentsSessionsSendChatMessageStreamCmd.Flags().BoolVar(&agentsSessionsSendChatMessageStreamIncludeThinking, "include-thinking", false, "include thinking")
+	agentsSessionsSendChatMessageStreamCmd.Flags().BoolVar(&agentsSessionsSendChatMessageStreamIncludeToolActivity, "include-tool-activity", false, "include tool activity")
+	agentsSessionsSendChatMessageStreamCmd.Flags().StringSliceVar(&agentsSessionsSendChatMessageStreamPages, "pages", nil, "pages")
 }
