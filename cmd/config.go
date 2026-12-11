@@ -50,8 +50,6 @@ var configInitCmd = &cobra.Command{
 					Description("Select the API environment").
 					Options(
 					huh.NewOption[string]("Meibel API (v2) (https://api.meibel.ai/v2)", "https://api.meibel.ai/v2"),
-					huh.NewOption[string]("Meibel Dev API (v2) (https://api.dev.meibel.ai/v2)", "https://api.dev.meibel.ai/v2"),
-					huh.NewOption[string]("Local Development (http://localhost:8000/v2)", "http://localhost:8000/v2"),
 					huh.NewOption[string]("Custom URL", "custom"),
 					).
 					Value(&environment),

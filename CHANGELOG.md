@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.1
+
+Removes internal references (ticket numbers, internal service names) from command help. Also: `meibel config` now offers the production API or a custom URL (the dev and local presets are gone). Built against meibel-go v2.1.1.
+
 ## 2.1.0
 
 Generated from Meibel API 0.6.25 (with integrations). Compared with 2.0.12. Existing code keeps compiling: everything that changed shape keeps its published signature, and everything deprecated keeps working. The one exception is the `database` and `web_crawl` datasource connectors, which never worked and are removed (see Datasource connectors).
