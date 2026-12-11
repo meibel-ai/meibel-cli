@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.1
+
+Documentation-only: removes internal references from command help. No API or behaviour changes.
+
+- Command help no longer mentions internal ticket numbers, internal service names or internal infrastructure.
+- `meibel config` lists only the production API (`https://api.meibel.ai/v2`) in its server picker; any other server is still available through "Custom URL".
+- Built against meibel-go v2.1.1.
+
 ## 2.1.0
 
 Generated from Meibel API 0.6.25 (with integrations). Compared with 2.0.12. Existing code keeps compiling: everything that changed shape keeps its published signature, and everything deprecated keeps working. The one exception is the `database` and `web_crawl` datasource connectors, which never worked and are removed (see Datasource connectors).
