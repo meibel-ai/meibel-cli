@@ -2,11 +2,7 @@
 
 ## 2.1.1
 
-Documentation-only: removes internal references from command help. No API or behaviour changes.
-
-- Command help no longer mentions internal ticket numbers, internal service names or internal infrastructure.
-- `meibel config` lists only the production API (`https://api.meibel.ai/v2`) in its server picker; any other server is still available through "Custom URL".
-- Built against meibel-go v2.1.1.
+Removes internal references (ticket numbers, internal service names) from command help. Also: `meibel config` now offers the production API or a custom URL (the dev and local presets are gone). Built against meibel-go v2.1.1.
 
 ## 2.1.0
 
