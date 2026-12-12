@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### `meibel datasources load`
+
+Loads files, folders, glob patterns and zip or tar archives into a data source in one command, keeping folder structure (`./signed` sends `signed/2024/MSA.pdf`). `--into` takes a data source name or id, and `--create` makes it if needed.
+
+- Sends only what is new. It skips files this folder already sent (recorded in `.meibel/loads/`) and files the data source already holds with the same path and size, so running the same command again resumes an interrupted load or picks up new files.
+- Skips hidden files, empty files, Office lock files, files over `--max-size` (500MB by default), and anything matching `.meibelignore` or `.gitignore`. `--include` and `--exclude` take glob patterns.
+- Sends several files per request and several requests at once (`--concurrency`), sized from the measured speed so each request finishes well within the API's five-minute limit. Failed requests are retried; a file too large to send in one request is reported rather than sent.
+- Shows progress (bytes sent, files stored, failures with reasons) in a terminal, a progress line every few seconds otherwise, and a summary with `--json`. `--dry-run` shows what would be sent. Ctrl+C stops; the next run sends the rest.
+
 ## 2.1.1
 
 Removes internal references (ticket numbers, internal service names) from command help. Also: `meibel config` now offers the production API or a custom URL (the dev and local presets are gone). Built against meibel-go v2.1.1.
