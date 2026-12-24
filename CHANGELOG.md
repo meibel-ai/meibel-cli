@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.1.2
+
+Adds `meibel datasources load`, which loads files, folders, glob patterns and zip or tar archives into a data source. Built against meibel-go v2.1.1, with no API changes.
+
+- **Into which data source:** the project's default data source, or the one `--into` names by name or id. `--create` makes it if no data source has that name.
+- **Only new files:** it skips files this folder already sent (recorded in `.meibel/loads/`) and files the data source already holds at the same path and size. Running the same command again resumes an interrupted load.
+- **What it leaves out:** hidden files, empty files, Office lock files, files over `--max-size` (500MB by default), and anything matching `.meibelignore` or `.gitignore`. `--include` and `--exclude` take patterns.
+- **Speed:** several requests run at once (`--concurrency`, 4 by default). Each carries up to 50 files and is sized to finish well within the five-minute limit on a request. Failed requests are retried.
+- **Results:** each file is reported as stored or failed, with the reason. Progress bars show in a terminal, a progress line every few seconds when piped, and a summary with `--json`. `--dry-run` shows the plan and sends nothing.
+
 ## Unreleased
 
 ### `meibel datasources load`
