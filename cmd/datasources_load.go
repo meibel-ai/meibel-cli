@@ -35,9 +35,11 @@ var (
 )
 
 var datasourcesLoadCmd = &cobra.Command{
-	Use:   "load <paths…> --into NAME",
+	Use:   "load <paths…> [--into NAME]",
 	Short: "Load files and folders into a data source",
 	Long: `Load files, folders, glob patterns and archives into a data source.
+
+Files go into the project's default data source unless --into names another one.
 
 Folders are read recursively and keep their structure: "./signed" sends "signed/2024/MSA.pdf".
 Zip and tar archives are unpacked. "-" reads paths from standard input, one per line.
@@ -58,7 +60,7 @@ Stop with Ctrl+C at any time; running the same command again sends what is left.
 
 func init() {
 	f := datasourcesLoadCmd.Flags()
-	f.StringVar(&loadInto, "into", "", "data source to load into, by name or id (required)")
+	f.StringVar(&loadInto, "into", "", "data source to load into, by name or id (default: the project's default data source)")
 	f.BoolVar(&loadCreate, "create", false, "create the data source if no data source has that name")
 	f.StringArrayVar(&loadInclude, "include", nil, "only load files matching this pattern (repeatable), e.g. '*.pdf'")
 	f.StringArrayVar(&loadExclude, "exclude", nil, "skip files matching this pattern (repeatable), e.g. '**/drafts/**'")
@@ -68,7 +70,6 @@ func init() {
 	f.IntVar(&loadConcurrency, "concurrency", 4, "requests in flight at once")
 	f.BoolVar(&loadDryRun, "dry-run", false, "show what would be sent, and send nothing")
 	f.BoolVarP(&loadYes, "yes", "y", false, "don't ask for confirmation")
-	datasourcesLoadCmd.MarkFlagRequired("into")
 	datasourcesCmd.AddCommand(datasourcesLoadCmd)
 }
 
@@ -90,12 +91,17 @@ func runDatasourcesLoad(cmd *cobra.Command, args []string) error {
 	filter.AddIgnoreFile(".meibelignore")
 	filter.AddIgnoreFile(".gitignore")
 
-	ds, created, err := resolveDatasource(ctx, loadInto, loadCreate && !loadDryRun)
+	ds, created, err := resolveDatasource(ctx, loadInto, loadCreate, loadDryRun)
 	if err != nil {
 		return err
 	}
-	if created {
+	switch {
+	case created && loadDryRun:
+		say("Would create data source %s\n", ds.Name)
+	case created:
 		say("Created data source %s\n", ds.Name)
+	case loadInto == "":
+		say("Loading into %s, the project's default data source. Use --into to choose another.\n", ds.Name)
 	}
 
 	say("Looking at %s…\n", strings.Join(args, " "))
@@ -166,11 +172,25 @@ func runDatasourcesLoad(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// resolveDatasource finds a data source by id or name (case-insensitive), creating it when asked.
-func resolveDatasource(ctx context.Context, nameOrID string, create bool) (*sdk.DatasourceResponse, bool, error) {
+// defaultDatasourceName is what Meibel names a project's default data source. The public API doesn't
+// mark the default yet, so the name is how the CLI finds it.
+const defaultDatasourceName = "Default Project Datasource"
+
+// resolveDatasource finds a data source by id or name (case-insensitive), or the project's default
+// data source when nameOrID is empty, creating a named one when asked. In a dry run nothing is
+// created: the returned data source has a name and no id.
+func resolveDatasource(ctx context.Context, nameOrID string, create, dryRun bool) (*sdk.DatasourceResponse, bool, error) {
 	list, err := client.Datasources.List(ctx)
 	if err != nil {
 		return nil, false, fmt.Errorf("can't list data sources: %w", err)
+	}
+	if nameOrID == "" {
+		for _, d := range list.Datasources {
+			if d.Name == defaultDatasourceName {
+				return &d, false, nil
+			}
+		}
+		return nil, false, fmt.Errorf("this project has no default data source; name one with --into (see `meibel datasources list`)")
 	}
 	var matches []sdk.DatasourceResponse
 	for _, d := range list.Datasources {
@@ -187,6 +207,9 @@ func resolveDatasource(ctx context.Context, nameOrID string, create bool) (*sdk.
 	case 0:
 		if !create {
 			return nil, false, fmt.Errorf("no data source is named %q. Add --create to create it, or run `meibel datasources list`", nameOrID)
+		}
+		if dryRun {
+			return &sdk.DatasourceResponse{Name: nameOrID}, true, nil
 		}
 		resp, err := client.Datasources.Create(ctx, sdk.DatasourcesCreateOptions{Name: nameOrID})
 		if err != nil {
@@ -319,7 +342,7 @@ func printSummary(ds *sdk.DatasourceResponse, s loader.Stats, record string, sto
 	fmt.Fprintln(w)
 	switch {
 	case stopped:
-		fmt.Fprintf(w, "Stopped. Sent %d of %d files. Run the same command to send the rest.\n", s.SentFiles, s.TotalFiles)
+		fmt.Fprintf(w, "Stopped. Sent %d of %d files; requests in flight may also have arrived. Run the same command to send the rest.\n", s.SentFiles, s.TotalFiles)
 	case s.Failed == 0 && s.Unconfirmed == 0:
 		fmt.Fprintf(w, "Loaded %s into %s.\n", plural(s.Stored, "file"), ds.Name)
 	default:

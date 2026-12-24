@@ -384,6 +384,21 @@ func TestEngineRefusesAFileTooLargeForOneRequest(t *testing.T) {
 	}
 }
 
+func TestEngineSpreadsSmallFilesAcrossRequests(t *testing.T) {
+	_, files := testFiles(t, 10)
+	o := DefaultOptions()
+	o.Concurrency = 4
+	e := NewEngine(&Uploader{}, "ds_1", nil, nil, files, o)
+	// Ten small files fit one request by size; each request takes a quarter of what is left, so all four have work.
+	var sizes []int
+	for batch := e.next(); batch != nil; batch = e.next() {
+		sizes = append(sizes, len(batch))
+	}
+	if fmt.Sprint(sizes) != "[3 2 2 1 1 1]" {
+		t.Fatalf("batch sizes %v", sizes)
+	}
+}
+
 func TestMultipartLengthIsExact(t *testing.T) {
 	_, files := testFiles(t, 3)
 	body, length := multipartBody("b", files, nil)

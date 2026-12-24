@@ -146,11 +146,16 @@ func RunPlain(ctx context.Context, e *Engine, w io.Writer, every time.Duration) 
 	for {
 		select {
 		case err := <-done:
-			return e.Snapshot(), err
-		case <-t.C:
 			s := e.Snapshot()
-			fmt.Fprintf(w, "sent %s / %s (%d / %d files) · stored %d · failed %d · %s/s\n",
-				HumanBytes(s.SentBytes), HumanBytes(s.TotalBytes), s.SentFiles, s.TotalFiles, s.Stored, s.Failed, HumanBytes(int64(s.Rate)))
+			plainLine(w, s)
+			return s, err
+		case <-t.C:
+			plainLine(w, e.Snapshot())
 		}
 	}
+}
+
+func plainLine(w io.Writer, s Stats) {
+	fmt.Fprintf(w, "sent %s / %s (%d / %d files) · stored %d · failed %d · %s/s\n",
+		HumanBytes(s.SentBytes), HumanBytes(s.TotalBytes), s.SentFiles, s.TotalFiles, s.Stored, s.Failed, HumanBytes(int64(s.Rate)))
 }

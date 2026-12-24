@@ -46,7 +46,7 @@ func DefaultOptions() Options {
 		Concurrency:     4,
 		TargetDuration:  60 * time.Second,
 		RequestLimit:    300 * time.Second,
-		MaxFiles:        500,
+		MaxFiles:        50, // Meibel replies only once a request's files are stored, so small requests keep progress moving
 		MaxRequestBytes: 2_000_000_000,
 		StatusWait:      3 * time.Minute,
 		PollEvery:       3 * time.Second,
@@ -177,6 +177,8 @@ func (e *Engine) next() []File {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	target := e.targetBytes()
+	// Leave work for the other requests in flight: a short queue of small files is split across them.
+	maxFiles := min(e.opts.MaxFiles, max(1, (len(e.queue)+e.opts.Concurrency-1)/max(1, e.opts.Concurrency)))
 	var batch []File
 	var bytes int64
 	for len(e.queue) > 0 {
@@ -189,7 +191,7 @@ func (e *Engine) next() []File {
 				continue
 			}
 		}
-		if len(batch) > 0 && (bytes+f.Size > target || len(batch) >= e.opts.MaxFiles) {
+		if len(batch) > 0 && (bytes+f.Size > target || len(batch) >= maxFiles) {
 			break
 		}
 		batch = append(batch, f)
