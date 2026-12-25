@@ -5,6 +5,7 @@ import (
 	"archive/zip"
 	"bufio"
 	"compress/gzip"
+	"context"
 	"fmt"
 	"io"
 	"io/fs"
@@ -59,6 +60,24 @@ type Discovery struct {
 	Skipped []Skipped
 	closers []io.Closer
 	tempDir string
+	onFile  func(File)
+	onSkip  func(Skipped)
+}
+
+func (d *Discovery) add(f File) {
+	if d.onFile != nil {
+		d.onFile(f)
+		return
+	}
+	d.Files = append(d.Files, f)
+}
+
+func (d *Discovery) skip(s Skipped) {
+	if d.onSkip != nil {
+		d.onSkip(s)
+		return
+	}
+	d.Skipped = append(d.Skipped, s)
 }
 
 // Close releases open archives and removes unpacked tar files.
@@ -78,6 +97,12 @@ type DiscoverOptions struct {
 	Stdin io.Reader
 	// Archives unpacks .zip, .tar, .tar.gz and .tgz files and loads what is inside.
 	Archives bool
+	// OnFile and OnSkip, when set, receive each file as it is found, in the order found, instead of
+	// Discovery.Files and Discovery.Skipped collecting them, so a load can start before the walk ends.
+	OnFile func(File)
+	OnSkip func(Skipped)
+	// Context, when set, stops the walk when it is cancelled.
+	Context context.Context
 }
 
 // Discover lists the files in sources: files, folders (recursively), glob patterns, "-" for a list on
@@ -88,7 +113,7 @@ func Discover(sources []string, opts DiscoverOptions) (*Discovery, error) {
 	if opts.Filter == nil {
 		opts.Filter = NewFilter(nil, nil, 0)
 	}
-	d := &Discovery{}
+	d := &Discovery{onFile: opts.OnFile, onSkip: opts.OnSkip}
 	seen := map[string]bool{}
 	var walk func(src string) error
 	walk = func(src string) error {
@@ -167,8 +192,11 @@ func (d *Discovery) walkDir(root, prefix string, opts DiscoverOptions, seen map[
 	opts.Filter.AddIgnoreFile(filepath.Join(root, ".meibelignore"))
 	opts.Filter.AddIgnoreFile(filepath.Join(root, ".gitignore"))
 	return filepath.WalkDir(root, func(p string, entry fs.DirEntry, err error) error {
+		if opts.Context != nil && opts.Context.Err() != nil {
+			return opts.Context.Err()
+		}
 		if err != nil {
-			d.Skipped = append(d.Skipped, Skipped{Rel: p, Reason: "can't read: " + err.Error()})
+			d.skip(Skipped{Rel: p, Reason: "can't read: " + err.Error()})
 			return nil
 		}
 		inside, _ := filepath.Rel(root, p)
@@ -189,7 +217,7 @@ func (d *Discovery) walkDir(root, prefix string, opts DiscoverOptions, seen map[
 		}
 		info, err := entry.Info()
 		if err != nil {
-			d.Skipped = append(d.Skipped, Skipped{Rel: rel, Reason: "can't read: " + err.Error()})
+			d.skip(Skipped{Rel: rel, Reason: "can't read: " + err.Error()})
 			return nil
 		}
 		return d.addFile(p, rel, info, opts, seen)
@@ -212,10 +240,10 @@ func (d *Discovery) addFile(p, rel string, info os.FileInfo, opts DiscoverOption
 		}
 	}
 	if skip, reason := opts.Filter.Check(rel, info.Size()); skip {
-		d.Skipped = append(d.Skipped, Skipped{Rel: rel, Size: info.Size(), Reason: reason})
+		d.skip(Skipped{Rel: rel, Size: info.Size(), Reason: reason})
 		return nil
 	}
-	d.Files = append(d.Files, File{Rel: rel, Path: p, Size: info.Size(), ModTime: info.ModTime()})
+	d.add(File{Rel: rel, Path: p, Size: info.Size(), ModTime: info.ModTime()})
 	return nil
 }
 
@@ -240,7 +268,7 @@ func safeEntry(name string) (string, bool) {
 func (d *Discovery) addZip(p, prefix string, opts DiscoverOptions) error {
 	zr, err := zip.OpenReader(p)
 	if err != nil {
-		d.Skipped = append(d.Skipped, Skipped{Rel: prefix + ".zip", Reason: "can't open archive: " + err.Error()})
+		d.skip(Skipped{Rel: prefix + ".zip", Reason: "can't open archive: " + err.Error()})
 		return nil
 	}
 	d.closers = append(d.closers, zr)
@@ -256,11 +284,11 @@ func (d *Discovery) addZip(p, prefix string, opts DiscoverOptions) error {
 		rel := joinRel(prefix, name)
 		size := int64(entry.UncompressedSize64)
 		if skip, reason := opts.Filter.Check(rel, size); skip {
-			d.Skipped = append(d.Skipped, Skipped{Rel: rel, Size: size, Reason: reason})
+			d.skip(Skipped{Rel: rel, Size: size, Reason: reason})
 			continue
 		}
 		e := entry
-		d.Files = append(d.Files, File{Rel: rel, Path: p, Size: size, ModTime: info.ModTime(), open: func() (io.ReadCloser, error) { return e.Open() }})
+		d.add(File{Rel: rel, Path: p, Size: size, ModTime: info.ModTime(), open: func() (io.ReadCloser, error) { return e.Open() }})
 	}
 	return nil
 }
@@ -276,7 +304,7 @@ func (d *Discovery) addTar(p, prefix string, opts DiscoverOptions, seen map[stri
 	if lower := strings.ToLower(p); strings.HasSuffix(lower, ".gz") || strings.HasSuffix(lower, ".tgz") {
 		gz, err := gzip.NewReader(fh)
 		if err != nil {
-			d.Skipped = append(d.Skipped, Skipped{Rel: prefix, Reason: "can't open archive: " + err.Error()})
+			d.skip(Skipped{Rel: prefix, Reason: "can't open archive: " + err.Error()})
 			return nil
 		}
 		defer gz.Close()
@@ -298,7 +326,7 @@ func (d *Discovery) addTar(p, prefix string, opts DiscoverOptions, seen map[stri
 			break
 		}
 		if err != nil {
-			d.Skipped = append(d.Skipped, Skipped{Rel: prefix, Reason: "archive cut short: " + err.Error()})
+			d.skip(Skipped{Rel: prefix, Reason: "archive cut short: " + err.Error()})
 			break
 		}
 		if hdr.Typeflag != tar.TypeReg {

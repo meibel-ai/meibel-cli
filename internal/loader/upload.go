@@ -37,6 +37,16 @@ func (e *UploadError) Error() string {
 	return fmt.Sprintf("%d: %s", e.Status, e.Message)
 }
 
+// FileError is a file that couldn't be read while it was being sent. Only that file fails; the
+// others in its request can go again.
+type FileError struct {
+	Rel string
+	Err error
+}
+
+func (e *FileError) Error() string { return e.Rel + ": " + e.Err.Error() }
+func (e *FileError) Unwrap() error { return e.Err }
+
 // Send uploads files in one request and returns the upload id. sent is called as bytes go out.
 func (u *Uploader) Send(ctx context.Context, datasourceID string, files []File, sent func(int64)) (string, error) {
 	boundary := randomBoundary()
@@ -54,7 +64,8 @@ func (u *Uploader) Send(ctx context.Context, datasourceID string, files []File, 
 	}
 	resp, err := u.HTTP.Do(req)
 	if err != nil {
-		if errors.Is(err, context.Canceled) {
+		var fe *FileError
+		if errors.Is(err, context.Canceled) || errors.As(err, &fe) {
 			return "", err
 		}
 		return "", &UploadError{Message: err.Error(), Retryable: true}
@@ -152,7 +163,7 @@ func (r *fileReader) Read(p []byte) (int, error) {
 	if r.rc == nil {
 		rc, err := r.f.Open()
 		if err != nil {
-			return 0, fmt.Errorf("%s: %w", r.f.Rel, err)
+			return 0, &FileError{Rel: r.f.Rel, Err: err}
 		}
 		r.rc = rc
 	}
@@ -171,7 +182,7 @@ func (r *fileReader) Read(p []byte) (int, error) {
 	if err == io.EOF {
 		if r.read < r.f.Size {
 			r.finish()
-			return n, fmt.Errorf("%s changed while it was being sent (now shorter)", r.f.Rel)
+			return n, &FileError{Rel: r.f.Rel, Err: errors.New("changed while it was being sent (now shorter)")}
 		}
 		err = nil
 	}

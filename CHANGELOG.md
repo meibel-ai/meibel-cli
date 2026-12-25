@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+`meibel datasources load` for large folders:
+
+- **Starts sending sooner.** With `--yes`, `--json`, or when output is piped, files are sent as they are found instead of after the whole folder is read, and the data source's list of files is fetched while the folder is read. In a terminal without `--yes`, the loader still shows what it found and asks first.
+- **Fuller requests.** While files are still being found, each request waits for a full load (50 files or about a minute's worth of bytes), so small files go faster: about 70 a second on dev, up from about 18.
+- **`--report FILE`** writes one line per file: stored, failed with the reason, unconfirmed, not sent, already in the data source, already sent, or skipped. CSV when the name ends in `.csv`, else JSON Lines.
+- **Exit codes:** 0 when every file was sent and none failed, 1 when the load couldn't run, 2 when some files failed, 130 when stopped with Ctrl+C.
+- **The load record** (`.meibel/loads/<id>.jsonl`) gains a line per change instead of being rewritten each time, so recording stays quick with hundreds of thousands of files. A record from 2.1.2 is carried over.
+- **A file that can't be read** while being sent fails on its own; the other files in its request are sent again. Before, the whole request failed.
+- Progress shows what the load is waiting on, such as the data source's list of files. The summary lists the first 20 failures; `--report` has all of them.
+
 ## 2.1.2
 
 Adds `meibel datasources load`, which loads files, folders, glob patterns and zip or tar archives into a data source. Built against meibel-go v2.1.1, with no API changes.
@@ -9,17 +21,6 @@ Adds `meibel datasources load`, which loads files, folders, glob patterns and zi
 - **What it leaves out:** hidden files, empty files, Office lock files, files over `--max-size` (500MB by default), and anything matching `.meibelignore` or `.gitignore`. `--include` and `--exclude` take patterns.
 - **Speed:** several requests run at once (`--concurrency`, 4 by default). Each carries up to 50 files and is sized to finish well within the five-minute limit on a request. Failed requests are retried.
 - **Results:** each file is reported as stored or failed, with the reason. Progress bars show in a terminal, a progress line every few seconds when piped, and a summary with `--json`. `--dry-run` shows the plan and sends nothing.
-
-## Unreleased
-
-### `meibel datasources load`
-
-Loads files, folders, glob patterns and zip or tar archives into a data source in one command, keeping folder structure (`./signed` sends `signed/2024/MSA.pdf`). `--into` takes a data source name or id, and `--create` makes it if needed.
-
-- Sends only what is new. It skips files this folder already sent (recorded in `.meibel/loads/`) and files the data source already holds with the same path and size, so running the same command again resumes an interrupted load or picks up new files.
-- Skips hidden files, empty files, Office lock files, files over `--max-size` (500MB by default), and anything matching `.meibelignore` or `.gitignore`. `--include` and `--exclude` take glob patterns.
-- Sends several files per request and several requests at once (`--concurrency`), sized from the measured speed so each request finishes well within the API's five-minute limit. Failed requests are retried; a file too large to send in one request is reported rather than sent.
-- Shows progress (bytes sent, files stored, failures with reasons) in a terminal, a progress line every few seconds otherwise, and a summary with `--json`. `--dry-run` shows what would be sent. Ctrl+C stops; the next run sends the rest.
 
 ## 2.1.1
 

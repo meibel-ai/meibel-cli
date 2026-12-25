@@ -1,7 +1,9 @@
 package loader
 
 import (
+	"bufio"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"sync"
@@ -25,36 +27,108 @@ type Entry struct {
 	At       time.Time `json:"at"`
 }
 
+// line is one line of the manifest file: a file's latest entry.
+type line struct {
+	File string `json:"file"`
+	Entry
+}
+
 // Manifest records, per data source, what this folder has sent, so a later run sends only what is
-// new, changed or failed. It lives in .meibel/loads/<datasource-id>.json.
+// new, changed or failed. It lives in .meibel/loads/<datasource-id>.jsonl, one line per change, so
+// recording a file costs one appended line however many files a load has. Opening it keeps each
+// file's last line, and rewrites the file when most of its lines are out of date.
 type Manifest struct {
 	mu           sync.Mutex
 	path         string
-	DatasourceID string            `json:"datasource_id"`
-	Files        map[string]*Entry `json:"files"`
+	DatasourceID string
+	Files        map[string]*Entry
+	lines        int // lines in the file, for deciding when to rewrite it
+	out          *os.File
+	w            *bufio.Writer
 }
 
-// OpenManifest reads the manifest for a data source under dir, or starts an empty one.
+// OpenManifest reads the manifest for a data source under dir, or starts an empty one. A manifest
+// written by an earlier version (one JSON document, .json) is read and carried over.
 func OpenManifest(dir, datasourceID string) (*Manifest, error) {
+	loads := filepath.Join(dir, ".meibel", "loads")
 	m := &Manifest{
-		path:         filepath.Join(dir, ".meibel", "loads", datasourceID+".json"),
+		path:         filepath.Join(loads, datasourceID+".jsonl"),
 		DatasourceID: datasourceID,
 		Files:        map[string]*Entry{},
 	}
-	data, err := os.ReadFile(m.path)
-	if os.IsNotExist(err) {
-		return m, nil
-	}
-	if err != nil {
+	old := filepath.Join(loads, datasourceID+".json")
+	if data, err := os.ReadFile(old); err == nil {
+		var doc struct {
+			Files map[string]*Entry `json:"files"`
+		}
+		if err := json.Unmarshal(data, &doc); err != nil {
+			return nil, err
+		}
+		for rel, e := range doc.Files {
+			m.Files[rel] = e
+		}
+	} else if !os.IsNotExist(err) {
 		return nil, err
 	}
-	if err := json.Unmarshal(data, m); err != nil {
+	if err := m.read(); err != nil {
 		return nil, err
 	}
-	if m.Files == nil {
-		m.Files = map[string]*Entry{}
+	if _, err := os.Stat(old); err == nil || m.lines > 2*len(m.Files)+1000 {
+		if err := m.rewrite(); err != nil {
+			return nil, err
+		}
+		os.Remove(old)
 	}
 	return m, nil
+}
+
+func (m *Manifest) read() error {
+	fh, err := os.Open(m.path)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer fh.Close()
+	scanner := bufio.NewScanner(fh)
+	scanner.Buffer(make([]byte, 64*1024), 1<<20)
+	for scanner.Scan() {
+		var l line
+		// A line cut short by a crash is the last one; skip it.
+		if json.Unmarshal(scanner.Bytes(), &l) != nil || l.File == "" {
+			continue
+		}
+		e := l.Entry
+		m.Files[l.File] = &e
+		m.lines++
+	}
+	return scanner.Err()
+}
+
+// rewrite replaces the file with one line per file.
+func (m *Manifest) rewrite() error {
+	if err := os.MkdirAll(filepath.Dir(m.path), 0o755); err != nil {
+		return err
+	}
+	tmp := m.path + ".tmp"
+	fh, err := os.Create(tmp)
+	if err != nil {
+		return err
+	}
+	w := bufio.NewWriter(fh)
+	enc := json.NewEncoder(w)
+	for rel, e := range m.Files {
+		if err := enc.Encode(line{File: rel, Entry: *e}); err != nil {
+			fh.Close()
+			return err
+		}
+	}
+	if err := errors.Join(w.Flush(), fh.Close()); err != nil {
+		return err
+	}
+	m.lines = len(m.Files)
+	return os.Rename(tmp, m.path)
 }
 
 // Path is where the manifest is kept.
@@ -69,7 +143,7 @@ func (m *Manifest) AlreadySent(f File) bool {
 	return ok && e.Status != StatusFailed && e.Size == f.Size && e.ModTime == f.ModTime.Unix()
 }
 
-// Mark records a file's status.
+// Mark records a file's status. It reaches the file on the next Save.
 func (m *Manifest) Mark(f File, status, uploadID, errMsg string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -83,22 +157,39 @@ func (m *Manifest) Mark(f File, status, uploadID, errMsg string) {
 		e.UploadID = uploadID
 	}
 	e.Error = errMsg
+	if m.w == nil {
+		if err := os.MkdirAll(filepath.Dir(m.path), 0o755); err != nil {
+			return
+		}
+		out, err := os.OpenFile(m.path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+		if err != nil {
+			return
+		}
+		m.out, m.w = out, bufio.NewWriter(out)
+	}
+	b, _ := json.Marshal(line{File: f.Rel, Entry: *e})
+	m.w.Write(append(b, '\n'))
+	m.lines++
 }
 
-// Save writes the manifest atomically.
+// Save writes what was marked since the last Save.
 func (m *Manifest) Save() error {
 	m.mu.Lock()
-	data, err := json.MarshalIndent(m, "", " ")
-	m.mu.Unlock()
-	if err != nil {
-		return err
+	defer m.mu.Unlock()
+	if m.w == nil {
+		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(m.path), 0o755); err != nil {
-		return err
+	return m.w.Flush()
+}
+
+// Close saves and closes the file.
+func (m *Manifest) Close() error {
+	err := m.Save()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.out != nil {
+		err = errors.Join(err, m.out.Close())
+		m.out, m.w = nil, nil
 	}
-	tmp := m.path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, m.path)
+	return err
 }
