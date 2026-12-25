@@ -2,7 +2,7 @@
   "version": "1.0",
   "forgeVersion": "0.1.0",
   "target": "go-cli",
-  "timestamp": "2026-12-25T17:49:42.384Z",
+  "timestamp": "2026-12-25T18:15:52.737Z",
   "files": [
     ".github/workflows/release.yml",
     ".goreleaser.yaml",

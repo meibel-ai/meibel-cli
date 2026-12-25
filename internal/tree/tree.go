@@ -36,6 +36,15 @@ type Arg struct {
 	Lookup *Lookup
 }
 
+// BodyFlag is a flag that sets one field of the generated command's JSON request body (its
+// --data), so a common field needs no JSON on the command line.
+type BodyFlag struct {
+	Name  string // the flag: "deployment"
+	Field string // the body field: "deployment"
+	Kind  string // string, int, number, bool or strings
+	Usage string
+}
+
 // Spec describes a command built on a generated one.
 type Spec struct {
 	Use     string // "files DATASOURCE"
@@ -45,6 +54,7 @@ type Spec struct {
 	Aliases []string
 	GroupID string // help section, for a top-level command
 	Args    []Arg
+	Body    []BodyFlag
 }
 
 var (
@@ -98,6 +108,9 @@ func Wrap(target *cobra.Command, s Spec) *cobra.Command {
 				}
 				targetArgs[a.Target] = v
 			}
+			if err := fillBody(cmd, s.Body); err != nil {
+				return err
+			}
 			return run(target, cmd, targetArgs)
 		},
 		ValidArgsFunction: func(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
@@ -109,7 +122,69 @@ func Wrap(target *cobra.Command, s Spec) *cobra.Command {
 		},
 	}
 	c.Flags().AddFlagSet(target.Flags())
+	for _, f := range s.Body {
+		switch f.Kind {
+		case "int":
+			c.Flags().Int64(f.Name, 0, f.Usage)
+		case "number":
+			c.Flags().Float64(f.Name, 0, f.Usage)
+		case "bool":
+			c.Flags().Bool(f.Name, false, f.Usage)
+		case "strings":
+			c.Flags().StringSlice(f.Name, nil, f.Usage)
+		default:
+			c.Flags().String(f.Name, "", f.Usage)
+		}
+	}
 	return c
+}
+
+// fillBody writes the body flags that were set into --data, over any JSON already given there.
+func fillBody(cmd *cobra.Command, flags []BodyFlag) error {
+	body := map[string]any{}
+	set := false
+	for _, f := range flags {
+		if !cmd.Flags().Changed(f.Name) {
+			continue
+		}
+		set = true
+		var v any
+		switch f.Kind {
+		case "int":
+			v, _ = cmd.Flags().GetInt64(f.Name)
+		case "number":
+			v, _ = cmd.Flags().GetFloat64(f.Name)
+		case "bool":
+			v, _ = cmd.Flags().GetBool(f.Name)
+		case "strings":
+			v, _ = cmd.Flags().GetStringSlice(f.Name)
+		default:
+			v, _ = cmd.Flags().GetString(f.Name)
+		}
+		body[f.Field] = v
+	}
+	if !set {
+		return nil
+	}
+	data := cmd.Flags().Lookup("data")
+	if data == nil {
+		return fmt.Errorf("%s can't take body flags: it has no --data", cmd.CommandPath())
+	}
+	if given := data.Value.String(); given != "" {
+		var base map[string]any
+		if err := json.Unmarshal([]byte(given), &base); err != nil {
+			return fmt.Errorf("--data is not a JSON object: %w", err)
+		}
+		for k, v := range body {
+			base[k] = v
+		}
+		body = base
+	}
+	b, err := json.Marshal(body)
+	if err != nil {
+		return err
+	}
+	return cmd.Flags().Set("data", string(b))
 }
 
 // Alias keeps a previous command name working at path (the names of its parent commands under
@@ -138,6 +213,22 @@ func Alias(root *cobra.Command, path []string, target *cobra.Command, now string
 	parent.AddCommand(c)
 }
 
+// UnknownSubcommand is the RunE of a command that only holds others. Without it, cobra answers a
+// mistyped subcommand ("meibel datasources get") with the group's help and exit status 0.
+func UnknownSubcommand(cmd *cobra.Command, args []string) error {
+	if len(args) == 0 {
+		return cmd.Help()
+	}
+	if cmd.SuggestionsMinimumDistance <= 0 {
+		cmd.SuggestionsMinimumDistance = 2 // cobra sets this only on the root
+	}
+	msg := fmt.Sprintf("unknown command %q for %q", args[0], cmd.CommandPath())
+	if s := cmd.SuggestionsFor(args[0]); len(s) > 0 {
+		msg += "\nDid you mean " + strings.Join(s, " or ") + "?"
+	}
+	return fmt.Errorf("%s\nRun `%s --help` for its commands.", msg, cmd.CommandPath())
+}
+
 func run(target, cmd *cobra.Command, args []string) error {
 	if target.RunE != nil {
 		return target.RunE(cmd, args)
@@ -152,7 +243,7 @@ func child(parent *cobra.Command, name string) *cobra.Command {
 	if c := find(parent, name); c != nil {
 		return c
 	}
-	c := &cobra.Command{Use: name, Hidden: true}
+	c := &cobra.Command{Use: name, Hidden: true, RunE: UnknownSubcommand}
 	parent.AddCommand(c)
 	return c
 }

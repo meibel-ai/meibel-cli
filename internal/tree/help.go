@@ -76,7 +76,7 @@ func renderUsage(w io.Writer, cmd *cobra.Command) {
 
 func writeUsage(b *strings.Builder, cmd *cobra.Command) {
 	b.WriteString(helpHeading.Render("Usage") + "\n")
-	if cmd.Runnable() {
+	if cmd.Runnable() && !cmd.HasAvailableSubCommands() {
 		b.WriteString("  " + helpCode.Render(cmd.UseLine()) + "\n")
 	}
 	if cmd.HasAvailableSubCommands() {

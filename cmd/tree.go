@@ -13,6 +13,7 @@ import (
 var apiCmd = &cobra.Command{
 	Use:   "api",
 	Short: "Every API operation, named as in the API reference",
+	RunE:  tree.UnknownSubcommand,
 	GroupID: "more",
 }
 
@@ -20,54 +21,65 @@ var (
 	datasourcesGroupCmd = &cobra.Command{
 		Use:   "datasources",
 		Short: "Data sources: the files Meibel reads, indexes and answers from",
+		RunE:  tree.UnknownSubcommand,
 		GroupID: "data",
 	}
 	documentsGroupCmd = &cobra.Command{
 		Use:   "documents",
 		Short: "Parse and transform single documents",
+		RunE:  tree.UnknownSubcommand,
 		GroupID: "data",
 	}
 	integrationsGroupCmd = &cobra.Command{
 		Use:   "integrations",
 		Short: "The systems a data source can read from",
+		RunE:  tree.UnknownSubcommand,
 		GroupID: "data",
 	}
 	agentsGroupCmd = &cobra.Command{
 		Use:   "agents",
 		Short: "Agents: create, deploy and run them",
+		RunE:  tree.UnknownSubcommand,
 		GroupID: "agents",
 	}
 	sessionsGroupCmd = &cobra.Command{
 		Use:   "sessions",
 		Short: "Read a conversation's messages and answers",
+		RunE:  tree.UnknownSubcommand,
 		GroupID: "agents",
 	}
 	batchesGroupCmd = &cobra.Command{
 		Use:   "batches",
 		Short: "Run an agent over many inputs",
+		RunE:  tree.UnknownSubcommand,
 		GroupID: "agents",
 	}
 	schemasGroupCmd = &cobra.Command{
 		Use:   "schemas",
 		Short: "Shapes for an agent's structured answers",
+		RunE:  tree.UnknownSubcommand,
 		GroupID: "agents",
 	}
 	policiesGroupCmd = &cobra.Command{
 		Use:   "policies",
 		Short: "What an agent may do, and what needs approval",
+		RunE:  tree.UnknownSubcommand,
 		GroupID: "agents",
 	}
 	agentsSessionsGroupCmd = &cobra.Command{
 		Use:   "sessions",
 		Short: "An agent's conversations",
+		RunE:  tree.UnknownSubcommand,
 	}
 	agentsVersionsGroupCmd = &cobra.Command{
 		Use:   "versions",
 		Short: "An agent's saved versions",
+		RunE:  tree.UnknownSubcommand,
 	}
 	agentsDeploymentsGroupCmd = &cobra.Command{
 		Use:   "deployments",
 		Short: "Named versions of an agent that applications run",
+		RunE:  tree.UnknownSubcommand,
 	}
 )
 
@@ -256,8 +268,13 @@ meibel datasources files Contracts --stage-status failed`,
 	agentsSessionsGroupCmd.AddCommand(tree.Wrap(agentsSessionsCreateCmd, tree.Spec{
 		Use:     "create AGENT",
 		Short:   "Start a session with an agent",
-		Example: `meibel agents sessions create "Contract reviewer" -d '{"deployment": "prod"}'`,
+		Example: `meibel agents sessions create "Contract reviewer" --deployment prod
+meibel agents sessions create "Contract reviewer" --version latest`,
 		Args:    []tree.Arg{{Target: 0, Lookup: lookupAgentId}},
+		Body: []tree.BodyFlag{
+			{Name: "deployment", Field: "deployment", Kind: "string", Usage: "Run this deployment of the agent, by name."},
+			{Name: "version", Field: "version", Kind: "string", Usage: "Run this version of the agent: its id, its number, or \"latest\" (the newest saved version)."},
+		},
 	}))
 	agentsVersionsGroupCmd.AddCommand(tree.Wrap(versionsHistoryCmd, tree.Spec{
 		Use:     "list AGENT",
@@ -418,89 +435,4 @@ meibel datasources files Contracts --stage-status failed`,
 		Short:   "Delete a policy",
 		Args:    []tree.Arg{{Target: 0, Lookup: lookupPolicyId}},
 	}))
-
-	// Previous names, hidden; each says what to use now.
-	tree.Alias(rootCmd, []string{"agents", "agents-sessions", "create"}, agentsSessionsCreateCmd, "meibel agents sessions create")
-	tree.Alias(rootCmd, []string{"agents", "agents-sessions", "create-by-name"}, agentsSessionsCreateByNameCmd, "meibel api agents sessions create-by-name")
-	tree.Alias(rootCmd, []string{"agents", "agents-sessions", "list"}, agentsSessionsListCmd, "meibel agents sessions list")
-	tree.Alias(rootCmd, []string{"agents", "agents-sessions", "send-chat-message"}, agentsSessionsSendChatMessageCmd, "meibel api agents sessions send-chat-message")
-	tree.Alias(rootCmd, []string{"agents", "agents-sessions", "send-chat-message-stream"}, agentsSessionsSendChatMessageStreamCmd, "meibel api agents sessions send-chat-message-stream")
-	tree.Alias(rootCmd, []string{"agents", "agents-sessions", "send-run"}, agentsSessionsSendRunCmd, "meibel api agents sessions send-run")
-	tree.Alias(rootCmd, []string{"agents", "agents-sessions", "send-run-stream"}, agentsSessionsSendRunStreamCmd, "meibel api agents sessions send-run-stream")
-	tree.Alias(rootCmd, []string{"agents", "deployments", "get"}, deploymentsGetCmd, "meibel agents deployments show")
-	tree.Alias(rootCmd, []string{"agents", "get"}, agentsGetCmd, "meibel agents show")
-	tree.Alias(rootCmd, []string{"agents", "list-versions"}, agentsListVersionsCmd, "meibel api agents list-versions")
-	tree.Alias(rootCmd, []string{"agents", "publish"}, agentsPublishCmd, "meibel api agents publish")
-	tree.Alias(rootCmd, []string{"agents", "versions", "get"}, versionsGetCmd, "meibel agents versions show")
-	tree.Alias(rootCmd, []string{"agents", "versions", "history"}, versionsHistoryCmd, "meibel agents versions list")
-	tree.Alias(rootCmd, []string{"artifact-schemas", "create"}, artifactSchemasCreateCmd, "meibel schemas create")
-	tree.Alias(rootCmd, []string{"artifact-schemas", "delete"}, artifactSchemasDeleteCmd, "meibel schemas delete")
-	tree.Alias(rootCmd, []string{"artifact-schemas", "get"}, artifactSchemasGetCmd, "meibel schemas show")
-	tree.Alias(rootCmd, []string{"artifact-schemas", "list"}, artifactSchemasListCmd, "meibel schemas list")
-	tree.Alias(rootCmd, []string{"artifact-schemas", "update"}, artifactSchemasUpdateCmd, "meibel schemas update")
-	tree.Alias(rootCmd, []string{"batches", "delete-by-id"}, batchesDeleteByIdCmd, "meibel batches delete")
-	tree.Alias(rootCmd, []string{"batches", "execute"}, batchesExecuteCmd, "meibel batches run")
-	tree.Alias(rootCmd, []string{"batches", "executions", "cancel"}, executionsCancelCmd, "meibel batches cancel")
-	tree.Alias(rootCmd, []string{"batches", "executions", "create"}, executionsCreateCmd, "meibel api batches executions create")
-	tree.Alias(rootCmd, []string{"batches", "executions", "get-by-id"}, executionsGetByIdCmd, "meibel batches status")
-	tree.Alias(rootCmd, []string{"batches", "executions", "get-realtime-progress"}, executionsGetRealtimeProgressCmd, "meibel api batches executions get-realtime-progress")
-	tree.Alias(rootCmd, []string{"batches", "executions", "list"}, executionsListCmd, "meibel batches runs")
-	tree.Alias(rootCmd, []string{"batches", "executions", "list-items"}, executionsListItemsCmd, "meibel batches rows")
-	tree.Alias(rootCmd, []string{"batches", "executions", "retry-failed-items"}, executionsRetryFailedItemsCmd, "meibel batches retry")
-	tree.Alias(rootCmd, []string{"batches", "get-by-catalog-urn"}, batchesGetByCatalogUrnCmd, "meibel api batches get-by-catalog-urn")
-	tree.Alias(rootCmd, []string{"batches", "get-by-id"}, batchesGetByIdCmd, "meibel batches show")
-	tree.Alias(rootCmd, []string{"batches", "list-versions"}, batchesListVersionsCmd, "meibel api batches list-versions")
-	tree.Alias(rootCmd, []string{"batches", "update-by-id"}, batchesUpdateByIdCmd, "meibel batches update")
-	tree.Alias(rootCmd, []string{"confidence-scoring", "get-agent-session-summary"}, confidenceScoringGetAgentSessionScoringSummaryCmd, "meibel api confidence-scoring get-agent-session-summary")
-	tree.Alias(rootCmd, []string{"confidence-scoring", "get-agent-summary"}, confidenceScoringGetAgentScoringSummaryCmd, "meibel api confidence-scoring get-agent-summary")
-	tree.Alias(rootCmd, []string{"confidence-scoring", "get-job"}, confidenceScoringGetScoringJobCmd, "meibel api confidence-scoring get-job")
-	tree.Alias(rootCmd, []string{"confidence-scoring", "list-jobs"}, confidenceScoringListScoringJobsCmd, "meibel api confidence-scoring list-jobs")
-	tree.Alias(rootCmd, []string{"datasources", "data-elements", "delete"}, dataElementsDeleteCmd, "meibel api datasources data-elements delete")
-	tree.Alias(rootCmd, []string{"datasources", "data-elements", "get"}, dataElementsGetCmd, "meibel api datasources data-elements get")
-	tree.Alias(rootCmd, []string{"datasources", "data-elements", "list"}, dataElementsListCmd, "meibel datasources files")
-	tree.Alias(rootCmd, []string{"datasources", "data-elements", "search"}, dataElementsSearchCmd, "meibel datasources search")
-	tree.Alias(rootCmd, []string{"datasources", "data-elements", "update"}, dataElementsUpdateCmd, "meibel api datasources data-elements update")
-	tree.Alias(rootCmd, []string{"datasources", "downloads", "create-job"}, downloadsCreateJobCmd, "meibel api datasources downloads create-job")
-	tree.Alias(rootCmd, []string{"datasources", "downloads", "file"}, downloadsDownloadFileCmd, "meibel api datasources downloads file")
-	tree.Alias(rootCmd, []string{"datasources", "downloads", "process"}, downloadsProcessCmd, "meibel api datasources downloads process")
-	tree.Alias(rootCmd, []string{"datasources", "downloads", "stream-progress"}, downloadsStreamProgressCmd, "meibel api datasources downloads stream-progress")
-	tree.Alias(rootCmd, []string{"datasources", "file-uploads", "and-list-content"}, fileUploadsUploadAndListContentCmd, "meibel api datasources file-uploads and-list-content")
-	tree.Alias(rootCmd, []string{"datasources", "file-uploads", "content"}, fileUploadsUploadContentCmd, "meibel api datasources file-uploads content")
-	tree.Alias(rootCmd, []string{"datasources", "file-uploads", "get"}, fileUploadsGetUploadCmd, "meibel api datasources file-uploads get")
-	tree.Alias(rootCmd, []string{"datasources", "file-uploads", "list"}, fileUploadsListUploadsCmd, "meibel datasources uploads")
-	tree.Alias(rootCmd, []string{"datasources", "file-uploads", "list-content"}, fileUploadsListContentCmd, "meibel api datasources file-uploads list-content")
-	tree.Alias(rootCmd, []string{"datasources", "file-uploads", "stream-progress"}, fileUploadsStreamUploadProgressCmd, "meibel api datasources file-uploads stream-progress")
-	tree.Alias(rootCmd, []string{"datasources", "get"}, datasourcesGetCmd, "meibel datasources show")
-	tree.Alias(rootCmd, []string{"datasources", "ingest", "get-status"}, ingestGetStatusCmd, "meibel datasources status")
-	tree.Alias(rootCmd, []string{"datasources", "ingest", "list-run-files"}, ingestListRunFilesCmd, "meibel api datasources ingest list-run-files")
-	tree.Alias(rootCmd, []string{"datasources", "ingest", "list-runs"}, ingestListRunsCmd, "meibel datasources runs")
-	tree.Alias(rootCmd, []string{"datasources", "ingest", "trigger"}, ingestTriggerCmd, "meibel datasources index")
-	tree.Alias(rootCmd, []string{"datasources", "tables", "list"}, tablesListCmd, "meibel api datasources tables list")
-	tree.Alias(rootCmd, []string{"datasources", "tables", "list-columns"}, tablesListColumnsCmd, "meibel api datasources tables list-columns")
-	tree.Alias(rootCmd, []string{"datasources", "tables", "update-column-descriptions"}, tablesUpdateColumnDescriptionsCmd, "meibel api datasources tables update-column-descriptions")
-	tree.Alias(rootCmd, []string{"datasources", "tables", "update-descriptions"}, tablesUpdateDescriptionsCmd, "meibel api datasources tables update-descriptions")
-	tree.Alias(rootCmd, []string{"documents", "download-deep-transform-artifact"}, documentsDownloadDeepTransformArtifactCmd, "meibel api documents download-deep-transform-artifact")
-	tree.Alias(rootCmd, []string{"documents", "get-deep-transform-status"}, documentsGetDeepTransformStatusCmd, "meibel api documents get-deep-transform-status")
-	tree.Alias(rootCmd, []string{"documents", "get-result"}, documentsGetResultCmd, "meibel documents result")
-	tree.Alias(rootCmd, []string{"documents", "get-status"}, documentsGetStatusCmd, "meibel documents status")
-	tree.Alias(rootCmd, []string{"documents", "get-structured-result"}, documentsGetStructuredResultCmd, "meibel api documents get-structured-result")
-	tree.Alias(rootCmd, []string{"documents", "list-children"}, documentsListChildrenCmd, "meibel api documents list-children")
-	tree.Alias(rootCmd, []string{"documents", "list-deep-transforms"}, documentsListDeepTransformsCmd, "meibel api documents list-deep-transforms")
-	tree.Alias(rootCmd, []string{"documents", "move"}, documentsMoveCmd, "meibel api documents move")
-	tree.Alias(rootCmd, []string{"documents", "process"}, documentsProcessCmd, "meibel api documents process")
-	tree.Alias(rootCmd, []string{"documents", "stream-trace"}, documentsStreamTraceCmd, "meibel api documents stream-trace")
-	tree.Alias(rootCmd, []string{"documents", "submit-deep-transform"}, documentsSubmitDeepTransformCmd, "meibel api documents submit-deep-transform")
-	tree.Alias(rootCmd, []string{"documents", "submit-deep-transform-from"}, documentsSubmitDeepTransformFromCmd, "meibel api documents submit-deep-transform-from")
-	tree.Alias(rootCmd, []string{"documents", "submit-transform"}, documentsSubmitTransformCmd, "meibel api documents submit-transform")
-	tree.Alias(rootCmd, []string{"execution-policies", "create"}, executionPoliciesCreateCmd, "meibel policies create")
-	tree.Alias(rootCmd, []string{"execution-policies", "delete"}, executionPoliciesDeleteCmd, "meibel policies delete")
-	tree.Alias(rootCmd, []string{"execution-policies", "get"}, executionPoliciesGetCmd, "meibel policies show")
-	tree.Alias(rootCmd, []string{"execution-policies", "list"}, executionPoliciesListCmd, "meibel policies list")
-	tree.Alias(rootCmd, []string{"execution-policies", "update"}, executionPoliciesUpdateCmd, "meibel policies update")
-	tree.Alias(rootCmd, []string{"integrations", "get"}, integrationsGetCmd, "meibel integrations show")
-	tree.Alias(rootCmd, []string{"metadata-model-catalog", "get-entry"}, metadataModelCatalogGetEntryCmd, "meibel api metadata-model-catalog get-entry")
-	tree.Alias(rootCmd, []string{"metadata-model-catalog", "list"}, metadataModelCatalogListCmd, "meibel api metadata-model-catalog list")
-	tree.Alias(rootCmd, []string{"sessions", "get"}, sessionsGetCmd, "meibel sessions show")
-	tree.Alias(rootCmd, []string{"sessions", "get-messages"}, sessionsGetMessagesCmd, "meibel sessions messages")
-	tree.Alias(rootCmd, []string{"sessions", "get-outputs"}, sessionsGetOutputsCmd, "meibel sessions answers")
 }

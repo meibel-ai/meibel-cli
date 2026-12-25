@@ -8,7 +8,8 @@
 - **Names work wherever an id does:** `meibel datasources show Contracts`, `meibel agents deployments list "Contract reviewer"`. A name that matches several items is refused, with their ids. Shell completion offers names.
 - **Arguments go parent first:** `datasources files DATASOURCE`, `agents versions show AGENT VERSION`.
 - **`meibel agents ask AGENT MESSAGE`** runs an agent and shows what it is doing while it works: its tools, then its answer as it arrives. The finished answer is rendered as markdown, with its sources. It starts a session on the agent's deployment (or its latest version), and `--session` continues one. `--file` attaches a file, `--json` prints the answer, sources and citations, and piped output prints the answer alone.
-- **Old command names keep working.** Every 2.1 command, such as `datasources data-elements list <id>`, still works, hidden from help, and says what to use now. `agents agents-sessions …` is `agents sessions …` (and `api agents sessions …`).
+- **The 2.1 command names are gone.** Their operations are under `meibel api` with their API names (`api datasources data-elements list <id>`, `api agents sessions …`, which was `agents agents-sessions`). A mistyped command fails with a suggestion (`Did you mean show?`) instead of printing help.
+- **`agents sessions create AGENT --deployment prod`** (or `--version latest`) starts a session without JSON.
 - **Help and output look the same everywhere:** help is laid out with grouped commands, examples, and flags with their types. Errors are marked, and a wrong call shows how to make it. Tables are drawn with lipgloss, and the colours are Meibel's blue.
 
 ### `meibel datasources load` for large folders

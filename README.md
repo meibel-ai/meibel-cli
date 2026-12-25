@@ -61,8 +61,7 @@ Setup    config · version · completion
 More     api           every API operation, named as in the API reference
 ```
 
-Commands from 2.1 and earlier (such as `meibel datasources data-elements list <id>`) still work,
-and say what to use now.
+Commands from 2.1 and earlier are under `meibel api`, with their API names.
 
 ## Documentation
 

@@ -2,6 +2,7 @@ package tree
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -84,5 +85,61 @@ func TestWrapReordersArgumentsAndSharesFlags(t *testing.T) {
 		if c.Name() == "data-elements" && c.IsAvailableCommand() {
 			t.Error("the previous group shows in help")
 		}
+	}
+}
+
+func TestBodyFlagsFillTheRequestBody(t *testing.T) {
+	// A fresh tree per run: pflag remembers which flags a previous Execute set.
+	build := func(data *string) *cobra.Command {
+		target := &cobra.Command{
+			Use:  "create <agent-id>",
+			Args: cobra.ExactArgs(1),
+			RunE: func(cmd *cobra.Command, args []string) error { return nil },
+		}
+		target.Flags().StringVarP(data, "data", "d", "", "JSON data for the request body")
+		root := &cobra.Command{Use: "meibel"}
+		root.AddCommand(Wrap(target, Spec{
+			Use:  "create AGENT",
+			Args: []Arg{{Target: 0}},
+			Body: []BodyFlag{
+				{Name: "deployment", Field: "deployment", Kind: "string"},
+				{Name: "max-iterations", Field: "max_iterations", Kind: "int"},
+				{Name: "policy-ids", Field: "policy_ids", Kind: "strings"},
+			},
+		}))
+		return root
+	}
+
+	var data string
+	root := build(&data)
+	root.SetArgs([]string{"create", "a_1", "--deployment", "prod", "--max-iterations", "5", "--policy-ids", "p1,p2", "-d", `{"prompt":"hi","deployment":"old"}`})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err := json.Unmarshal([]byte(data), &got); err != nil {
+		t.Fatalf("%q: %v", data, err)
+	}
+	if got["deployment"] != "prod" || got["max_iterations"] != float64(5) || got["prompt"] != "hi" || len(got["policy_ids"].([]any)) != 2 {
+		t.Fatalf("body %v", got)
+	}
+
+	var untouched string
+	root = build(&untouched)
+	root.SetArgs([]string{"create", "a_1"})
+	if err := root.Execute(); err != nil || untouched != "" {
+		t.Fatalf("no body flags set --data to %q (%v)", untouched, err)
+	}
+}
+
+func TestAGroupRefusesAnUnknownCommand(t *testing.T) {
+	root := &cobra.Command{Use: "meibel"}
+	ds := &cobra.Command{Use: "datasources", RunE: UnknownSubcommand}
+	ds.AddCommand(&cobra.Command{Use: "show", Run: func(*cobra.Command, []string) {}})
+	root.AddCommand(ds)
+	root.SetArgs([]string{"datasources", "shwo", "x"})
+	err := root.Execute()
+	if err == nil || !strings.Contains(err.Error(), `unknown command "shwo" for "meibel datasources"`) || !strings.Contains(err.Error(), "Did you mean show?") {
+		t.Fatalf("%v", err)
 	}
 }
