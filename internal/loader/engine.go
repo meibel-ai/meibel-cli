@@ -97,7 +97,6 @@ type Stats struct {
 	NotSent     int       `json:"not_sent"`
 	Failures    []Failure `json:"failures,omitempty"` // the first 1000
 	Finding     bool      `json:"-"`                  // files are still being found
-	Waiting     string    `json:"-"`                  // what the load waits on before it can send, if anything
 	Recent      []string  `json:"-"`
 	InFlight    int       `json:"-"`
 	Rate        float64   `json:"bytes_per_second"`
@@ -151,14 +150,6 @@ func (e *Engine) OnOutcome(report func(Outcome)) { e.report = report }
 func (e *Engine) StartAdding() {
 	e.mu.Lock()
 	e.adding, e.stats.Finding = true, true
-	e.mu.Unlock()
-}
-
-// SetWaiting says what the load is waiting on before files can be sent, such as the data
-// source's list of files; "" when it is no longer waiting.
-func (e *Engine) SetWaiting(what string) {
-	e.mu.Lock()
-	e.stats.Waiting = what
 	e.mu.Unlock()
 }
 

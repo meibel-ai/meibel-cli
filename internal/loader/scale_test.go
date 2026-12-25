@@ -5,11 +5,13 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -240,5 +242,95 @@ func TestEngineFailsOnlyTheFileItCantRead(t *testing.T) {
 	}
 	if time.Since(start) > time.Second {
 		t.Errorf("took %s: a file that can't be read is not worth retrying", time.Since(start))
+	}
+}
+
+func TestFolderRemoteListsEachFolderOnceAndOnlyWhenAsked(t *testing.T) {
+	var mu sync.Mutex
+	calls := map[string]int{}
+	held := map[string]map[string]int64{
+		"":            {"top.pdf": 3},
+		"signed/2024": {"MSA.pdf": 10, "unknown.pdf": -1},
+	}
+	r := NewFolderRemote(context.Background(), func(ctx context.Context, folder string) (map[string]int64, error) {
+		mu.Lock()
+		calls[folder]++
+		mu.Unlock()
+		if folder == "broken" {
+			return nil, fmt.Errorf("503")
+		}
+		return held[folder], nil
+	})
+	files := []File{
+		{Rel: "top.pdf", Size: 3},
+		{Rel: "signed/2024/MSA.pdf", Size: 10},
+		{Rel: "signed/2024/MSA2.pdf", Size: 10},
+		{Rel: "signed/2024/unknown.pdf", Size: 7},
+		{Rel: "signed/2024/changed.pdf", Size: 1},
+		{Rel: "broken/x.pdf", Size: 1},
+	}
+	r.Prefetch(files, 4)
+	var wg sync.WaitGroup
+	got := make([]bool, len(files))
+	for i, f := range files {
+		wg.Add(1)
+		go func() { defer wg.Done(); got[i] = r.Has(f) }()
+	}
+	wg.Wait()
+	if fmt.Sprint(got) != "[true true false true false false]" {
+		t.Errorf("Has = %v", got)
+	}
+	if r.Has(File{Rel: "signed/2024/MSA.pdf", Size: 11}) {
+		t.Error("a different size is a different file")
+	}
+	for folder, n := range calls {
+		if n != 1 {
+			t.Errorf("%q listed %d times", folder, n)
+		}
+	}
+	if len(calls) != 3 || r.Failed() != 1 {
+		t.Errorf("listed %v, %d failed", calls, r.Failed())
+	}
+}
+
+func TestListFolderFollowsContinuationTokens(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v2/datasources/ds_1/content" || r.URL.Query().Get("prefix") != "signed/2024" {
+			http.Error(w, `{"detail":"wrong route"}`, 404)
+			return
+		}
+		switch r.URL.Query().Get("continuation_token") {
+		case "":
+			w.Write([]byte(`{"items":[{"name":"sub","path":"signed/2024/sub","type":"directory"},{"name":"a.pdf","type":"file","size":4}],"continuation_token":"t2"}`))
+		case "t2":
+			w.Write([]byte(`{"items":[{"name":"b.pdf","type":"file"}]}`))
+		}
+	}))
+	defer srv.Close()
+	up := &Uploader{BaseURL: srv.URL + "/v2", HTTP: srv.Client()}
+	files, err := up.ListFolder(context.Background(), "ds_1", "signed/2024")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(files) != "map[a.pdf:4 b.pdf:-1]" {
+		t.Fatalf("files = %v", files)
+	}
+}
+
+func TestListFolderWaitsWhenRateLimited(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if calls.Add(1) == 1 {
+			w.Header().Set("Retry-After", "1")
+			http.Error(w, `{"detail":"rate limit exceeded"}`, 429)
+			return
+		}
+		w.Write([]byte(`{"items":[{"name":"a.pdf","type":"file","size":4}]}`))
+	}))
+	defer srv.Close()
+	up := &Uploader{BaseURL: srv.URL + "/v2", HTTP: srv.Client()}
+	files, err := up.ListFolder(context.Background(), "ds_1", "")
+	if err != nil || files["a.pdf"] != 4 || calls.Load() != 2 {
+		t.Fatalf("files %v, err %v, %d calls", files, err, calls.Load())
 	}
 }

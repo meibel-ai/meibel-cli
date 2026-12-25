@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/charmbracelet/huh"
@@ -42,6 +43,10 @@ const (
 	exitFilesFailed = 2   // some files failed; the rest were sent
 	exitStopped     = 130 // stopped with Ctrl+C; the next run sends the rest
 )
+
+// remoteCheckers is how many files are checked against the data source at once; each new folder
+// costs one request, and Meibel limits requests a second.
+const remoteCheckers = 4
 
 // loadExit ends the command with an exit code once the load's output is written.
 type loadExit struct {
@@ -155,15 +160,18 @@ func runDatasourcesLoad(cmd *cobra.Command, args []string) error {
 		defer report.Close()
 	}
 
-	// What the data source already holds is listed while the files are found.
-	if !loadNoCheck && !created {
-		say("Checking what %s already holds…\n", ds.Name)
-	}
-	remote := listRemote(ctx, ds, loadNoCheck || created, say)
-
 	// The walk stops when the load ends, however it ends.
 	walkCtx, stopWalk := context.WithCancel(ctx)
 	defer stopWalk()
+
+	// What the data source already holds is read folder by folder, for the folders being loaded.
+	var remote *loader.Remote
+	if !loadNoCheck && !created {
+		up := newUploader()
+		remote = loader.NewFolderRemote(walkCtx, func(ctx context.Context, folder string) (map[string]int64, error) {
+			return up.ListFolder(ctx, ds.Id, folder)
+		})
+	}
 	discover := loader.DiscoverOptions{Filter: filter, Stdin: os.Stdin, Archives: !loadNoArchives, Context: walkCtx}
 	opts := loader.DefaultOptions()
 	opts.Concurrency = loadConcurrency
@@ -177,8 +185,8 @@ func runDatasourcesLoad(cmd *cobra.Command, args []string) error {
 		stream     = !loadDryRun && (loadYes || !interactive)
 	)
 	if stream {
-		// Send files as they are found: the walk feeds a queue, and each file is checked against
-		// the record and the data source once the data source's list has arrived.
+		// Send files as they are found: the walk feeds a queue, and checkers take each file from it,
+		// compare it with the record and the data source, and pass new files to the engine.
 		tally = &loader.Tally{}
 		engine = loader.NewEngine(newUploader(), ds.Id, manifest, uploadStatus(ds.Id), nil, opts)
 		engine.StartAdding()
@@ -207,21 +215,24 @@ func runDatasourcesLoad(cmd *cobra.Command, args []string) error {
 		go func() {
 			defer close(discovered)
 			defer engine.DoneAdding()
-			if !loadNoCheck && !created {
-				engine.SetWaiting("checking what " + ds.Name + " already holds")
+			var checkers sync.WaitGroup
+			for i := 0; i < remoteCheckers; i++ {
+				checkers.Add(1)
+				go func() {
+					defer checkers.Done()
+					for f := range files {
+						d := loader.Decide(f, manifest, remote)
+						tally.Count(f, d)
+						switch {
+						case d == loader.Send:
+							engine.Add(f)
+						case report != nil:
+							report.Add(decisionOutcome(f, d))
+						}
+					}
+				}()
 			}
-			r := remote()
-			engine.SetWaiting("")
-			for f := range files {
-				d := loader.Decide(f, manifest, r)
-				tally.Count(f, d)
-				switch {
-				case d == loader.Send:
-					engine.Add(f)
-				case report != nil:
-					report.Add(decisionOutcome(f, d))
-				}
-			}
+			checkers.Wait()
 		}()
 		say("Sending new files from %s as they are found…\n", strings.Join(args, " "))
 	} else {
@@ -230,7 +241,12 @@ func runDatasourcesLoad(cmd *cobra.Command, args []string) error {
 		if err != nil {
 			return err
 		}
-		plan := loader.MakePlan(found, manifest, remote())
+		if remote != nil {
+			say("Checking what %s already holds…\n", ds.Name)
+			remote.Prefetch(found.Files, remoteCheckers)
+			warnUnread(remote, ds, say)
+		}
+		plan := loader.MakePlan(found, manifest, remote)
 		tally = plan.Tally()
 		if report != nil {
 			reportPlan(report, plan)
@@ -289,6 +305,9 @@ func runDatasourcesLoad(cmd *cobra.Command, args []string) error {
 			say("Couldn't finish the report: %v\n", rerr)
 		}
 	}
+	if stream && remote != nil {
+		warnUnread(remote, ds, say)
+	}
 	if walkErr != nil && stats.SentFiles == 0 {
 		return walkErr // a path that doesn't exist, say: nothing to summarise
 	}
@@ -325,27 +344,11 @@ func runDatasourcesLoad(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// listRemote starts listing the data source's files and returns a function that waits for the
-// list. It returns nil when skip is set or the list can't be had.
-func listRemote(ctx context.Context, ds *sdk.DatasourceResponse, skip bool, say func(string, ...any)) func() *loader.Remote {
-	if skip {
-		return func() *loader.Remote { return nil }
-	}
-	var r *loader.Remote
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		var err error
-		if r, err = remoteFiles(ctx, ds.Id); err != nil {
-			if ctx.Err() == nil {
-				say("Couldn't list what %s holds (%v); sending everything not sent from here before.\n", ds.Name, err)
-			}
-			r = nil
-		}
-	}()
-	return func() *loader.Remote {
-		<-done
-		return r
+// warnUnread says when folders of the data source couldn't be read, so their files count as new.
+func warnUnread(r *loader.Remote, ds *sdk.DatasourceResponse, say func(string, ...any)) {
+	if n := r.Failed(); n > 0 {
+		say("Couldn't read %s of %s, so files there count as new without checking whether %s already holds them.\n",
+			plural(n, "folder"), ds.Name, ds.Name)
 	}
 }
 
@@ -426,26 +429,6 @@ func resolveDatasource(ctx context.Context, nameOrID string, create, dryRun bool
 		}
 		return nil, false, fmt.Errorf("%d data sources are named %q; use an id: %s", len(matches), nameOrID, strings.Join(ids, ", "))
 	}
-}
-
-// remoteFiles lists the data source's files with their paths and sizes.
-func remoteFiles(ctx context.Context, datasourceID string) (*loader.Remote, error) {
-	r := loader.NewRemote()
-	limit := int64(500)
-	iter := client.Datasources.DataElements.List(ctx, datasourceID, &sdk.DataElementsListOptions{Limit: &limit})
-	for iter.Next(ctx) {
-		el := iter.Item()
-		p := el.Name
-		if el.Path != nil && *el.Path != "" {
-			p = *el.Path
-		}
-		size := int64(-1)
-		if el.Size != nil {
-			size = *el.Size
-		}
-		r.Add(p, size)
-	}
-	return r, iter.Err()
 }
 
 func newUploader() *loader.Uploader {

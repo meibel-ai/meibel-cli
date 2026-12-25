@@ -92,10 +92,7 @@ func (m viewModel) View() string {
 	s := m.stats
 	var b strings.Builder
 	found := fmt.Sprintf("← %d files · %s", s.TotalFiles, HumanBytes(s.TotalBytes))
-	switch {
-	case s.Waiting != "":
-		found += " so far · " + s.Waiting + "…"
-	case s.Finding:
+	if s.Finding {
 		found += " so far, still finding files…"
 	}
 	fmt.Fprintf(&b, "\n  %s %s\n\n", styleTitle.Render(m.title), styleMuted.Render(found))
@@ -161,10 +158,7 @@ func RunPlain(ctx context.Context, e *Engine, w io.Writer, every time.Duration) 
 
 func plainLine(w io.Writer, s Stats) {
 	finding := ""
-	switch {
-	case s.Waiting != "":
-		finding = " · " + s.Waiting
-	case s.Finding:
+	if s.Finding {
 		finding = " · still finding files"
 	}
 	fmt.Fprintf(w, "sent %s / %s (%d / %d files) · stored %d · failed %d · %s/s%s\n",

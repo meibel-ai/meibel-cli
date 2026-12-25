@@ -8,6 +8,7 @@
 - **Fuller requests.** While files are still being found, each request waits for a full load (50 files or about a minute's worth of bytes), so small files go faster: about 70 a second on dev, up from about 18.
 - **`--report FILE`** writes one line per file: stored, failed with the reason, unconfirmed, not sent, already in the data source, already sent, or skipped. CSV when the name ends in `.csv`, else JSON Lines.
 - **Exit codes:** 0 when every file was sent and none failed, 1 when the load couldn't run, 2 when some files failed, 130 when stopped with Ctrl+C.
+- **Quicker check of what the data source holds.** The loader reads only the folders it loads into, from storage, so a file counts as already there as soon as it is stored rather than once Meibel has indexed it. Checking 3,300 files on dev took seconds instead of minutes. When Meibel is busy (429), it waits and tries again; a folder it still can't read is reported, and its files count as new.
 - **The load record** (`.meibel/loads/<id>.jsonl`) gains a line per change instead of being rewritten each time, so recording stays quick with hundreds of thousands of files. A record from 2.1.2 is carried over.
 - **A file that can't be read** while being sent fails on its own; the other files in its request are sent again. Before, the whole request failed.
 - Progress shows what the load is waiting on, such as the data source's list of files. The summary lists the first 20 failures; `--report` has all of them.

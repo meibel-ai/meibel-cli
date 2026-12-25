@@ -1,16 +1,27 @@
 package loader
 
 import (
+	"context"
 	"path"
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 )
 
-// Remote is what the data source already holds: each file's path and size.
+// Remote is what the data source already holds: each file's path and size. It is either a fixed
+// list (NewRemote and Add) or read one folder at a time, the first time a file in that folder is
+// asked about (NewFolderRemote), so a load into a large data source reads only the folders it
+// loads into.
 type Remote struct {
+	mu     sync.Mutex
 	byName map[string][]remoteFile
 	Count  int
+
+	ctx     context.Context
+	list    ListFolderFunc
+	folders map[string]*remoteFolder
+	failed  atomic.Int64
 }
 
 type remoteFile struct {
@@ -18,8 +29,23 @@ type remoteFile struct {
 	size int64 // -1 when unknown
 }
 
-// NewRemote indexes the data source's files by their file name.
+// ListFolderFunc lists the files directly in one folder of the data source ("" for the top), by
+// file name, with their sizes (-1 when unknown).
+type ListFolderFunc func(ctx context.Context, folder string) (map[string]int64, error)
+
+type remoteFolder struct {
+	once  sync.Once
+	files map[string]int64
+	err   error
+}
+
+// NewRemote starts an empty fixed list.
 func NewRemote() *Remote { return &Remote{byName: map[string][]remoteFile{}} }
+
+// NewFolderRemote reads the data source's folders with list as they are needed.
+func NewFolderRemote(ctx context.Context, list ListFolderFunc) *Remote {
+	return &Remote{ctx: ctx, list: list, folders: map[string]*remoteFolder{}}
+}
 
 // Add records one file the data source holds. size < 0 means unknown.
 func (r *Remote) Add(p string, size int64) {
@@ -29,10 +55,19 @@ func (r *Remote) Add(p string, size int64) {
 	r.Count++
 }
 
-// Has reports whether the data source already holds this file: the same name at the end of its
-// path, and the same size when the size is known. Meibel stores files under its own prefix, so a
-// path ending in "/signed/2024/MSA.pdf" matches "signed/2024/MSA.pdf".
+// Failed is how many folders couldn't be listed; files in them are sent.
+func (r *Remote) Failed() int { return int(r.failed.Load()) }
+
+// Has reports whether the data source already holds this file: the same path, and the same size
+// when the size is known. A fixed list also matches a path ending in the file's: Meibel may store
+// files under its own prefix, so "uploads/x/signed/2024/MSA.pdf" matches "signed/2024/MSA.pdf".
+// Safe to call from several goroutines.
 func (r *Remote) Has(f File) bool {
+	if r.list != nil {
+		dir, name := path.Split(f.Rel)
+		size, ok := r.folder(strings.TrimSuffix(dir, "/"))[name]
+		return ok && (size < 0 || size == f.Size)
+	}
 	for _, c := range r.byName[path.Base(f.Rel)] {
 		if c.path != f.Rel && !strings.HasSuffix(c.path, "/"+f.Rel) {
 			continue
@@ -42,6 +77,52 @@ func (r *Remote) Has(f File) bool {
 		}
 	}
 	return false
+}
+
+// Prefetch lists the folders the files are in, several at once, so that Has doesn't wait on them
+// one by one.
+func (r *Remote) Prefetch(files []File, workers int) {
+	if r.list == nil {
+		return
+	}
+	seen := map[string]bool{}
+	dirs := make(chan string)
+	var wg sync.WaitGroup
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for d := range dirs {
+				r.folder(d)
+			}
+		}()
+	}
+	for _, f := range files {
+		d := strings.TrimSuffix(path.Dir(f.Rel), ".")
+		if !seen[d] {
+			seen[d] = true
+			dirs <- d
+		}
+	}
+	close(dirs)
+	wg.Wait()
+}
+
+func (r *Remote) folder(dir string) map[string]int64 {
+	r.mu.Lock()
+	fo := r.folders[dir]
+	if fo == nil {
+		fo = &remoteFolder{}
+		r.folders[dir] = fo
+	}
+	r.mu.Unlock()
+	fo.once.Do(func() {
+		fo.files, fo.err = r.list(r.ctx, dir)
+		if fo.err != nil {
+			r.failed.Add(1)
+		}
+	})
+	return fo.files
 }
 
 // Plan is what a load will do.
