@@ -17,7 +17,7 @@ Arguments:
   job-id: required
   name: required`,
 	Args:  cobra.ExactArgs(2),
-	Example: "meibel documents download-deep-transform-artifact <job-id> <name>",
+	Example: "meibel api documents download-deep-transform-artifact <job-id> <name>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

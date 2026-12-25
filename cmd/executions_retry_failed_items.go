@@ -16,7 +16,7 @@ var executionsRetryFailedItemsCmd = &cobra.Command{
 Arguments:
   execution-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel batches executions retry-failed-items <execution-id>",
+	Example: "meibel api batches executions retry-failed-items <execution-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

@@ -27,7 +27,7 @@ var datasourcesUpdateCmd = &cobra.Command{
 Arguments:
   datasource-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel datasources update <datasource-id>",
+	Example: "meibel api datasources update <datasource-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

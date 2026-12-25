@@ -6,7 +6,7 @@ import (
 
 var ingestCmd = &cobra.Command{
 	Use:   "ingest",
-	Short: "Manage Ingest",
+	Short: "Trigger and monitor datasource ingestion",
 	Long:  `Commands for managing Ingest resources.`,
 }
 

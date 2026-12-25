@@ -6,10 +6,10 @@ import (
 
 var metadataModelCatalogCmd = &cobra.Command{
 	Use:   "metadata-model-catalog",
-	Short: "Manage MetadataModelCatalog",
+	Short: "Browse available metadata extraction models",
 	Long:  `Commands for managing MetadataModelCatalog resources.`,
 }
 
 func init() {
-	rootCmd.AddCommand(metadataModelCatalogCmd)
+	apiCmd.AddCommand(metadataModelCatalogCmd)
 }

@@ -6,7 +6,7 @@ import (
 
 var deploymentsCmd = &cobra.Command{
 	Use:   "deployments",
-	Short: "Manage Deployments",
+	Short: "Named pins on an agent's versions",
 	Long:  `Commands for managing Deployments resources.`,
 }
 

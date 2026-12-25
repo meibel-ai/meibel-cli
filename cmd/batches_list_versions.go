@@ -22,7 +22,7 @@ var batchesListVersionsCmd = &cobra.Command{
 Arguments:
   definition-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel batches list-versions <definition-id> --offset=<value> --limit=<value>",
+	Example: "meibel api batches list-versions <definition-id> --offset=<value> --limit=<value>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

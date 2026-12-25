@@ -16,7 +16,7 @@ var executionsGetByIdCmd = &cobra.Command{
 Arguments:
   execution-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel batches executions get-by-id <execution-id>",
+	Example: "meibel api batches executions get-by-id <execution-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

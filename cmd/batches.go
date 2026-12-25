@@ -6,10 +6,10 @@ import (
 
 var batchesCmd = &cobra.Command{
 	Use:   "batches",
-	Short: "Manage Batches",
+	Short: "Create and manage batch processing definitions",
 	Long:  `Commands for managing Batches resources.`,
 }
 
 func init() {
-	rootCmd.AddCommand(batchesCmd)
+	apiCmd.AddCommand(batchesCmd)
 }

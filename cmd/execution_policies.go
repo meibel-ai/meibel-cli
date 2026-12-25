@@ -6,10 +6,10 @@ import (
 
 var executionPoliciesCmd = &cobra.Command{
 	Use:   "execution-policies",
-	Short: "Manage ExecutionPolicies",
+	Short: "Manage execution policies",
 	Long:  `Commands for managing ExecutionPolicies resources.`,
 }
 
 func init() {
-	rootCmd.AddCommand(executionPoliciesCmd)
+	apiCmd.AddCommand(executionPoliciesCmd)
 }

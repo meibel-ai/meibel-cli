@@ -32,7 +32,7 @@ var documentsTransformCmd = &cobra.Command{
 	Use:   "transform",
 	Short: "Transform a document using AI extraction (sync)",
 	Long:  `Upload a document for AI-powered structured extraction and block until complete. The file is uploaded to cloud storage and processed by a system agent.`,
-	Example: "meibel documents transform",
+	Example: "meibel api documents transform",
 	Hidden: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()

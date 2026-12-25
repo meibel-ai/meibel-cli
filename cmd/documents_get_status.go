@@ -16,7 +16,7 @@ var documentsGetStatusCmd = &cobra.Command{
 Arguments:
   job-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel documents get-status <job-id>",
+	Example: "meibel api documents get-status <job-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

@@ -20,7 +20,7 @@ var artifactSchemasDeleteCmd = &cobra.Command{
 Arguments:
   artifact-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel artifact-schemas delete <artifact-id>",
+	Example: "meibel api artifact-schemas delete <artifact-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

@@ -6,10 +6,10 @@ import (
 
 var integrationsCmd = &cobra.Command{
 	Use:   "integrations",
-	Short: "Manage Integrations",
+	Short: "Read the integrations a datasource can be built on",
 	Long:  `Commands for managing Integrations resources.`,
 }
 
 func init() {
-	rootCmd.AddCommand(integrationsCmd)
+	apiCmd.AddCommand(integrationsCmd)
 }

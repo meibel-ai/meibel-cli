@@ -20,7 +20,7 @@ var artifactSchemasListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List Artifact Schemas",
 	Long:  `List Artifact Schemas`,
-	Example: "meibel artifact-schemas list --offset=<value> --limit=<value>",
+	Example: "meibel api artifact-schemas list --offset=<value> --limit=<value>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

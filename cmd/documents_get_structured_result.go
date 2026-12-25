@@ -16,7 +16,7 @@ var documentsGetStructuredResultCmd = &cobra.Command{
 Arguments:
   job-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel documents get-structured-result <job-id>",
+	Example: "meibel api documents get-structured-result <job-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

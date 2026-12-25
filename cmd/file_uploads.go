@@ -6,7 +6,7 @@ import (
 
 var fileUploadsCmd = &cobra.Command{
 	Use:   "file-uploads",
-	Short: "Manage FileUploads",
+	Short: "Upload and manage content files",
 	Long:  `Commands for managing FileUploads resources.`,
 }
 

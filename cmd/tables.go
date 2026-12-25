@@ -6,7 +6,7 @@ import (
 
 var tablesCmd = &cobra.Command{
 	Use:   "tables",
-	Short: "Manage Tables",
+	Short: "Manage table and column descriptions for AI context",
 	Long:  `Commands for managing Tables resources.`,
 }
 

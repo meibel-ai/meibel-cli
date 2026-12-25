@@ -6,10 +6,10 @@ import (
 
 var datasourcesCmd = &cobra.Command{
 	Use:   "datasources",
-	Short: "Manage Datasources",
+	Short: "Manage data source connections",
 	Long:  `Commands for managing Datasources resources.`,
 }
 
 func init() {
-	rootCmd.AddCommand(datasourcesCmd)
+	apiCmd.AddCommand(datasourcesCmd)
 }

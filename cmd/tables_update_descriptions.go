@@ -27,7 +27,7 @@ var tablesUpdateDescriptionsCmd = &cobra.Command{
 Arguments:
   datasource-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel datasources tables update-descriptions <datasource-id>",
+	Example: "meibel api datasources tables update-descriptions <datasource-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

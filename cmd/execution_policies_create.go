@@ -23,7 +23,7 @@ var executionPoliciesCreateCmd = &cobra.Command{
 	Use:   "create",
 	Short: "Create Execution Policy",
 	Long:  `Create Execution Policy`,
-	Example: "meibel execution-policies create",
+	Example: "meibel api execution-policies create",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

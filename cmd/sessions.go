@@ -6,10 +6,10 @@ import (
 
 var sessionsCmd = &cobra.Command{
 	Use:   "sessions",
-	Short: "Manage Sessions",
+	Short: "View session details across agents",
 	Long:  `Commands for managing Sessions resources.`,
 }
 
 func init() {
-	rootCmd.AddCommand(sessionsCmd)
+	apiCmd.AddCommand(sessionsCmd)
 }

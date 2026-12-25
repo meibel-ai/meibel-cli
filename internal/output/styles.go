@@ -7,12 +7,12 @@ import (
 // Color palette — adaptive for light and dark terminals
 var (
 	// Primary colors
-	ColorPrimary    = lipgloss.AdaptiveColor{Light: "#7C3AED", Dark: "#7C3AED"} // Purple
-	ColorSecondary  = lipgloss.AdaptiveColor{Light: "#0891B2", Dark: "#06B6D4"} // Cyan
-	ColorSuccess    = lipgloss.AdaptiveColor{Light: "#059669", Dark: "#10B981"} // Green
-	ColorWarning    = lipgloss.AdaptiveColor{Light: "#D97706", Dark: "#F59E0B"} // Yellow
-	ColorError      = lipgloss.AdaptiveColor{Light: "#DC2626", Dark: "#EF4444"} // Red
-	ColorMuted      = lipgloss.AdaptiveColor{Light: "#6B7280", Dark: "#6B7280"} // Gray
+	ColorPrimary   = lipgloss.AdaptiveColor{Light: "#1D4ED8", Dark: "#60A5FA"} // Meibel blue, readable on light and dark
+	ColorSecondary = lipgloss.AdaptiveColor{Light: "#0891B2", Dark: "#06B6D4"} // Cyan
+	ColorSuccess   = lipgloss.AdaptiveColor{Light: "#059669", Dark: "#10B981"} // Green
+	ColorWarning   = lipgloss.AdaptiveColor{Light: "#D97706", Dark: "#F59E0B"} // Yellow
+	ColorError     = lipgloss.AdaptiveColor{Light: "#DC2626", Dark: "#EF4444"} // Red
+	ColorMuted     = lipgloss.AdaptiveColor{Light: "#6B7280", Dark: "#8B949E"} // Gray
 
 	// Text colors
 	ColorText      = lipgloss.AdaptiveColor{Light: "#111827", Dark: "#F9FAFB"}
@@ -23,18 +23,18 @@ var (
 // Styles defines the visual styles for CLI output.
 var Styles = struct {
 	// Text styles
-	Title     lipgloss.Style
-	Subtitle  lipgloss.Style
-	Bold      lipgloss.Style
-	Muted     lipgloss.Style
-	Success   lipgloss.Style
-	Warning   lipgloss.Style
-	Error     lipgloss.Style
+	Title    lipgloss.Style
+	Subtitle lipgloss.Style
+	Bold     lipgloss.Style
+	Muted    lipgloss.Style
+	Success  lipgloss.Style
+	Warning  lipgloss.Style
+	Error    lipgloss.Style
 
 	// Table styles
-	TableHeader   lipgloss.Style
-	TableCell     lipgloss.Style
-	TableBorder   lipgloss.Style
+	TableHeader lipgloss.Style
+	TableCell   lipgloss.Style
+	TableBorder lipgloss.Style
 
 	// Status indicators
 	StatusActive  lipgloss.Style

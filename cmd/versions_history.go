@@ -16,7 +16,7 @@ var versionsHistoryCmd = &cobra.Command{
 Arguments:
   agent-id: The agent's permanent id ('agent_id' on the agent); a version id is not accepted here.`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel agents versions history <agent-id>",
+	Example: "meibel api agents versions history <agent-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

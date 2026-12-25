@@ -6,7 +6,7 @@ import (
 
 var downloadsCmd = &cobra.Command{
 	Use:   "downloads",
-	Short: "Manage Downloads",
+	Short: "Export datasources as downloadable files",
 	Long:  `Commands for managing Downloads resources.`,
 }
 

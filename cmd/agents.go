@@ -6,10 +6,10 @@ import (
 
 var agentsCmd = &cobra.Command{
 	Use:   "agents",
-	Short: "Manage Agents",
+	Short: "Create, manage, and publish AI agents",
 	Long:  `Commands for managing Agents resources.`,
 }
 
 func init() {
-	rootCmd.AddCommand(agentsCmd)
+	apiCmd.AddCommand(agentsCmd)
 }

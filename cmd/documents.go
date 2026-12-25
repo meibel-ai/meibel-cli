@@ -6,10 +6,10 @@ import (
 
 var documentsCmd = &cobra.Command{
 	Use:   "documents",
-	Short: "Manage Documents",
+	Short: "Parse and transform documents into structured data",
 	Long:  `Commands for managing Documents resources.`,
 }
 
 func init() {
-	rootCmd.AddCommand(documentsCmd)
+	apiCmd.AddCommand(documentsCmd)
 }

@@ -21,7 +21,7 @@ var datasourcesGetCmd = &cobra.Command{
 Arguments:
   datasource-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel datasources get <datasource-id> --include-tables=<value>",
+	Example: "meibel api datasources get <datasource-id> --include-tables=<value>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

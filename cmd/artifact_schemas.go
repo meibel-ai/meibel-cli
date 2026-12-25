@@ -6,10 +6,10 @@ import (
 
 var artifactSchemasCmd = &cobra.Command{
 	Use:   "artifact-schemas",
-	Short: "Manage ArtifactSchemas",
+	Short: "Define structured output schemas for agent artifacts",
 	Long:  `Commands for managing ArtifactSchemas resources.`,
 }
 
 func init() {
-	rootCmd.AddCommand(artifactSchemasCmd)
+	apiCmd.AddCommand(artifactSchemasCmd)
 }

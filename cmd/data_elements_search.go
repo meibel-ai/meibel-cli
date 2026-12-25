@@ -29,7 +29,7 @@ var dataElementsSearchCmd = &cobra.Command{
 Arguments:
   datasource-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel datasources data-elements search <datasource-id> --cursor=<value> --limit=<value>",
+	Example: "meibel api datasources data-elements search <datasource-id> --cursor=<value> --limit=<value>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

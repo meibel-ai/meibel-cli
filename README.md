@@ -1,93 +1,73 @@
 # Meibel CLI
 
-The official command-line interface for the [Meibel API](https://docs.meibel.ai).
+Load files into [Meibel](https://meibel.ai), run agents, and manage your project from the terminal.
 
-## Installation
-
-Install from Git (v2):
+## Install
 
 ```bash
-go install github.com/meibel-ai/meibel-cli@v2.0.0
+brew install meibel-ai/tap/meibel
 ```
 
-Or clone and build:
+Or with Go:
 
 ```bash
-git clone --branch v2.0.0 https://github.com/meibel-ai/meibel-cli.git
-cd meibel-cli
-go build -o meibel .
+go install github.com/meibel-ai/meibel-cli@latest
 ```
 
-## Configuration
-
-Set your API key:
+## Set up
 
 ```bash
-meibel config set api-key your-api-key
+meibel config init          # asks for your API key and saves it in ~/.meibel/config.yaml
 ```
 
-Or use an environment variable:
+Or set `MEIBEL_API_KEY` in the environment.
+
+## Use
 
 ```bash
-export MEIBEL_API_KEY=your-api-key
+# Load a folder into a data source, sending only what is new
+meibel datasources load ./contracts --into Contracts --create
+
+# See how reading and indexing are going, and which files failed
+meibel datasources status Contracts
+meibel datasources files Contracts --stage-status failed
+
+# Ask an agent, and follow up in the same session
+meibel agents ask "Contract reviewer" "What are the renewal dates in the Q3 MSAs?"
+meibel agents ask "Contract reviewer" "And the notice periods?" --session <id>
+
+# Run a batch and read its results
+meibel batches run "Renewal dates"
+meibel batches rows <run-id>
 ```
 
-## Usage
+Names work wherever an id does. `--json` prints JSON for scripts, and `meibel <command> --help`
+explains each command.
 
-```bash
-# List datasources
-meibel datasources list
-
-# Parse a document
-meibel documents parse --file document.pdf
-
-# Upload content to a datasource
-meibel datasources content upload --file data.csv
-
-# List data elements
-meibel datasources data-elements list --datasource-id ds-123
-
-# Chat with an agent
-meibel agents sessions send-chat-message --session-id sess-123 --message "Hello"
-
-# Stream a chat response
-meibel agents sessions send-chat-message-stream --session-id sess-123 --message "Hello"
-```
-
-## Command Structure
-
-Commands follow the nested resource hierarchy:
+## Commands
 
 ```
-meibel
-├── datasources
-│   ├── list / create / get / update / delete
-│   ├── content
-│   │   ├── upload / list
-│   │   └── trigger-ingest / get-ingest-status
-│   ├── data-elements
-│   │   ├── list / get / update / search
-│   ├── downloads
-│   │   ├── create / process / download
-│   └── table-descriptions
-│       ├── list-tables / list-columns
-│       └── update-table-descriptions / update-column-descriptions
-├── agents
-│   ├── list / create / get / update / delete / publish
-│   └── sessions
-│       ├── create / list
-│       └── send-chat-message / send-chat-message-stream
-├── documents
-│   ├── parse / process / get-result
-├── sessions
-│   ├── get / get-messages
-└── ...
+Data     datasources   list · show · create · update · delete · load · files · search · status · index · runs · uploads
+         documents     parse · transform · status · result
+         integrations  list · show
+Agents   agents        list · show · create · update · delete · ask
+                       sessions list|create · versions list|show|restore
+                       deployments list|show|create|update|delete|history
+         sessions      show · messages · answers
+         batches       list · show · create · update · delete · run · runs · status · rows · retry · cancel
+         schemas       list · show · create · update · delete
+         policies      list · show · create · update · delete
+Setup    config · version · completion
+More     api           every API operation, named as in the API reference
 ```
+
+Commands from 2.1 and earlier (such as `meibel datasources data-elements list <id>`) still work,
+and say what to use now.
 
 ## Documentation
 
-- [API Reference](https://docs.meibel.ai/api-reference/overview)
-- [CLI Guide](https://docs.meibel.ai/sdk/cli)
+- [API reference](https://docs.meibel.ai/api-reference/overview)
+- [CLI guide](https://docs.meibel.ai/sdk/cli)
 
 ## License
 
