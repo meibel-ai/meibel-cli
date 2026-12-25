@@ -238,6 +238,9 @@ func runDatasourcesLoad(cmd *cobra.Command, args []string) error {
 	} else {
 		say("Looking at %s…\n", strings.Join(args, " "))
 		found, err = loader.Discover(args, discover)
+		if errors.Is(err, context.Canceled) {
+			return &loadExit{code: exitStopped}
+		}
 		if err != nil {
 			return err
 		}

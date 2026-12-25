@@ -118,7 +118,7 @@ func (r *Remote) folder(dir string) map[string]int64 {
 	r.mu.Unlock()
 	fo.once.Do(func() {
 		fo.files, fo.err = r.list(r.ctx, dir)
-		if fo.err != nil {
+		if fo.err != nil && r.ctx.Err() == nil { // a load that stopped didn't fail to read it
 			r.failed.Add(1)
 		}
 	})
