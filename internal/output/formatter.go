@@ -110,12 +110,17 @@ func PrintSuccess(message string) {
 	}
 }
 
-// PrintError prints an error message.
+// PrintError prints an error message to standard error: the first line marked, the rest (usage,
+// suggestions) as they are.
 func PrintError(message string) {
-	if IsTerminal() {
-		fmt.Fprintln(os.Stderr, Styles.Error.Render(IconError+" "+message))
-	} else {
+	if !term.IsTerminal(int(os.Stderr.Fd())) {
 		fmt.Fprintln(os.Stderr, "Error: "+message)
+		return
+	}
+	first, rest, _ := strings.Cut(strings.TrimRight(message, "\n"), "\n")
+	fmt.Fprintln(os.Stderr, Styles.Error.Render(IconError)+" "+Styles.Bold.Render(first))
+	if rest != "" {
+		fmt.Fprintln(os.Stderr, Styles.Muted.Render(rest))
 	}
 }
 

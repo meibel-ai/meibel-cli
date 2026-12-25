@@ -18,7 +18,7 @@ var documentsListDeepTransformsCmd = &cobra.Command{
 	Use:   "list-deep-transforms",
 	Short: "List deep-transform jobs",
 	Long:  `List the calling customer's deep-transform jobs, newest first. Scoped to the customer (and project, when a project header is set). Paginated via 'offset'/'limit'.`,
-	Example: "meibel documents list-deep-transforms --offset=<value> --limit=<value>",
+	Example: "meibel api documents list-deep-transforms --offset=<value> --limit=<value>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

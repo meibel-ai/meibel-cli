@@ -32,7 +32,7 @@ Publish a version (by version id).
 Arguments:
   agent-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel agents publish <agent-id> --override-draft=<value>",
+	Example: "meibel api agents publish <agent-id> --override-draft=<value>",
 	Deprecated: "use \"agents deployments create\" instead",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()

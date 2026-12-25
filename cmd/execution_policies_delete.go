@@ -20,7 +20,7 @@ var executionPoliciesDeleteCmd = &cobra.Command{
 Arguments:
   policy-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel execution-policies delete <policy-id>",
+	Example: "meibel api execution-policies delete <policy-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

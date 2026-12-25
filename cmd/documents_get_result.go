@@ -21,7 +21,7 @@ var documentsGetResultCmd = &cobra.Command{
 Arguments:
   job-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel documents get-result <job-id> --format=<value>",
+	Example: "meibel api documents get-result <job-id> --format=<value>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

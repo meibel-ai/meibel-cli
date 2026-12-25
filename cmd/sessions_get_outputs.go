@@ -30,7 +30,7 @@ too: they may have fewer citation fields and no scores.
 Arguments:
   session-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel sessions get-outputs <session-id> --limit=<value> --cursor=<value>",
+	Example: "meibel api sessions get-outputs <session-id> --limit=<value> --cursor=<value>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

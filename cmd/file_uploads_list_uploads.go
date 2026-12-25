@@ -21,7 +21,7 @@ var fileUploadsListUploadsCmd = &cobra.Command{
 Arguments:
   datasource-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel datasources file-uploads list <datasource-id> --limit=<value>",
+	Example: "meibel api datasources file-uploads list <datasource-id> --limit=<value>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

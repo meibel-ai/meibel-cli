@@ -24,7 +24,7 @@ Each item carries its live state and, once an attempt has settled, 'result': its
 Arguments:
   execution-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel batches executions list-items <execution-id> --after=<value> --limit=<value>",
+	Example: "meibel api batches executions list-items <execution-id> --after=<value> --limit=<value>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

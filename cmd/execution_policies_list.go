@@ -12,7 +12,7 @@ var executionPoliciesListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List Execution Policies",
 	Long:  `List Execution Policies`,
-	Example: "meibel execution-policies list",
+	Example: "meibel api execution-policies list",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

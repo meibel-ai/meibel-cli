@@ -23,7 +23,7 @@ var documentsSubmitDeepTransformFromCmd = &cobra.Command{
 	Use:   "submit-deep-transform-from",
 	Short: "Submit a deep-transform extraction reusing a parsed document (async)",
 	Long:  `Submit an extraction that reuses an already-parsed document (by 'document_job_id' from POST /documents) instead of re-parsing an upload. Returns immediately with a job id. Poll status via GET /documents/deep-transform/{job_id} and download artifacts once it succeeds. Submission is idempotent on the (document, schema) pair.`,
-	Example: "meibel documents submit-deep-transform-from",
+	Example: "meibel api documents submit-deep-transform-from",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

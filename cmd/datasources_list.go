@@ -18,7 +18,7 @@ var datasourcesListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List Datasources",
 	Long:  `List Datasources`,
-	Example: "meibel datasources list --page-cursor=<value> --page-size=<value>",
+	Example: "meibel api datasources list --page-cursor=<value> --page-size=<value>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

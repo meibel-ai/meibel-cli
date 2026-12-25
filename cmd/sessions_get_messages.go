@@ -16,7 +16,7 @@ var sessionsGetMessagesCmd = &cobra.Command{
 Arguments:
   session-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel sessions get-messages <session-id>",
+	Example: "meibel api sessions get-messages <session-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

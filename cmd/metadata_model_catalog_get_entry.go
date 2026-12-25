@@ -16,7 +16,7 @@ var metadataModelCatalogGetEntryCmd = &cobra.Command{
 Arguments:
   model-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel metadata-model-catalog get-entry <model-id>",
+	Example: "meibel api metadata-model-catalog get-entry <model-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

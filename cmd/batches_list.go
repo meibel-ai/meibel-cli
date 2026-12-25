@@ -18,7 +18,7 @@ var batchesListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List Batch Definitions",
 	Long:  `List Batch Definitions`,
-	Example: "meibel batches list --offset=<value> --limit=<value>",
+	Example: "meibel api batches list --offset=<value> --limit=<value>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

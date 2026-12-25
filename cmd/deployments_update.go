@@ -28,7 +28,7 @@ Arguments:
   agent-id: The agent's permanent id ('agent_id' on the agent); a version id is not accepted here.
   name: The deployment's name.`,
 	Args:  cobra.ExactArgs(2),
-	Example: "meibel agents deployments update <agent-id> <name>",
+	Example: "meibel api agents deployments update <agent-id> <name>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

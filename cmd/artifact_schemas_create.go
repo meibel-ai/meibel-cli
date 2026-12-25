@@ -26,7 +26,7 @@ var artifactSchemasCreateCmd = &cobra.Command{
 	Use:   "create",
 	Short: "Create Artifact Schema",
 	Long:  `Create Artifact Schema`,
-	Example: "meibel artifact-schemas create",
+	Example: "meibel api artifact-schemas create",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

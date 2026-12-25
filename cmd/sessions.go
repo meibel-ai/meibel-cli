@@ -2,14 +2,17 @@ package cmd
 
 import (
 	"github.com/spf13/cobra"
+
+	"github.com/meibel-ai/meibel-cli/internal/tree"
 )
 
 var sessionsCmd = &cobra.Command{
 	Use:   "sessions",
-	Short: "Manage Sessions",
+	Short: "View session details across agents",
 	Long:  `Commands for managing Sessions resources.`,
+	RunE:  tree.UnknownSubcommand,
 }
 
 func init() {
-	rootCmd.AddCommand(sessionsCmd)
+	apiCmd.AddCommand(sessionsCmd)
 }

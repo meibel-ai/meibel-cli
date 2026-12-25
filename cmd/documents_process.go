@@ -31,7 +31,7 @@ var documentsProcessCmd = &cobra.Command{
 	Use:   "process",
 	Short: "Parse a document (sync)",
 	Long:  `Upload a document and block until parsing is complete. Returns the full parsed result. The document is also added to the project's default datasource and ingested, unless ingest=false.`,
-	Example: "meibel documents process --format=<value> --ingest=<value>",
+	Example: "meibel api documents process --format=<value> --ingest=<value>",
 	Hidden: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()

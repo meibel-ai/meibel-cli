@@ -16,7 +16,7 @@ var confidenceScoringGetAgentScoringSummaryCmd = &cobra.Command{
 Arguments:
   agent-name: Name of the agent to summarize.`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel confidence-scoring get-agent-summary <agent-name>",
+	Example: "meibel api confidence-scoring get-agent-summary <agent-name>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

@@ -10,14 +10,17 @@ import (
 	"github.com/charmbracelet/bubbles/progress"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/meibel-ai/meibel-cli/internal/output"
 )
 
+// The CLI's palette (internal/output), so a load looks like the rest of meibel.
 var (
-	styleTitle = lipgloss.NewStyle().Bold(true)
-	styleMuted = lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "#64748B", Dark: "#7D8590"})
-	styleOK    = lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "#15803D", Dark: "#9ECE6A"})
-	styleBad   = lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "#B91C1C", Dark: "#F7768E"})
-	styleKey   = lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "#334155", Dark: "#C0CAF5"})
+	styleTitle = output.Styles.Bold
+	styleMuted = output.Styles.Muted
+	styleOK    = output.Styles.Success
+	styleBad   = lipgloss.NewStyle().Foreground(output.ColorError)
+	styleKey   = lipgloss.NewStyle().Foreground(output.ColorPrimary)
 )
 
 type tickMsg time.Time
@@ -42,8 +45,8 @@ func RunWithView(ctx context.Context, e *Engine, title string) (Stats, error) {
 	m := viewModel{
 		engine:   e,
 		title:    title,
-		sentBar:  progress.New(progress.WithDefaultGradient(), progress.WithWidth(40)),
-		storeBar: progress.New(progress.WithSolidFill("#9ECE6A"), progress.WithWidth(40)),
+		sentBar:  progress.New(progress.WithGradient("#93C5FD", "#2563EB"), progress.WithWidth(40)), // Meibel blue
+		storeBar: progress.New(progress.WithSolidFill("#10B981"), progress.WithWidth(40)),           // output.ColorSuccess
 		cancel:   cancel,
 	}
 	p := tea.NewProgram(m)

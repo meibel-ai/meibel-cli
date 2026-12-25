@@ -37,24 +37,9 @@ var (
 	loadReport      string
 )
 
-// Exit codes of datasources load, so scripts can tell what happened.
-const (
-	exitLoadFailed  = 1   // the load couldn't run: bad arguments, no access, Meibel unreachable
-	exitFilesFailed = 2   // some files failed; the rest were sent
-	exitStopped     = 130 // stopped with Ctrl+C; the next run sends the rest
-)
-
 // remoteCheckers is how many files are checked against the data source at once; each new folder
 // costs one request, and Meibel limits requests a second.
 const remoteCheckers = 4
-
-// loadExit ends the command with an exit code once the load's output is written.
-type loadExit struct {
-	code int
-	msg  string
-}
-
-func (e *loadExit) Error() string { return e.msg }
 
 var datasourcesLoadCmd = &cobra.Command{
 	Use:   "load <paths…> [--into NAME]",
@@ -87,17 +72,7 @@ load couldn't run, 2 when some files failed, 130 when stopped with Ctrl+C.`,
   meibel datasources load /mnt/share/contracts --into Contracts --yes --report load.csv
   find . -name '*.pdf' -mtime -7 | meibel datasources load - --into Contracts --yes --json`,
 	Args: cobra.MinimumNArgs(1),
-	RunE: func(cmd *cobra.Command, args []string) error {
-		err := runDatasourcesLoad(cmd, args)
-		var exit *loadExit
-		if errors.As(err, &exit) {
-			if exit.msg != "" {
-				fmt.Fprintln(os.Stderr, exit.msg)
-			}
-			os.Exit(exit.code)
-		}
-		return err
-	},
+	RunE: withExitCode(runDatasourcesLoad),
 }
 
 func init() {
@@ -113,7 +88,7 @@ func init() {
 	f.BoolVar(&loadDryRun, "dry-run", false, "show what would be sent, and send nothing")
 	f.BoolVarP(&loadYes, "yes", "y", false, "don't ask for confirmation")
 	f.StringVar(&loadReport, "report", "", "write each file's outcome to this file (CSV if it ends in .csv, else JSON Lines)")
-	datasourcesCmd.AddCommand(datasourcesLoadCmd)
+	datasourcesGroupCmd.AddCommand(datasourcesLoadCmd)
 }
 
 func runDatasourcesLoad(cmd *cobra.Command, args []string) error {
@@ -239,7 +214,7 @@ func runDatasourcesLoad(cmd *cobra.Command, args []string) error {
 		say("Looking at %s…\n", strings.Join(args, " "))
 		found, err = loader.Discover(args, discover)
 		if errors.Is(err, context.Canceled) {
-			return &loadExit{code: exitStopped}
+			return &exitError{code: exitStopped}
 		}
 		if err != nil {
 			return err
@@ -340,9 +315,9 @@ func runDatasourcesLoad(cmd *cobra.Command, args []string) error {
 	case err != nil:
 		return err
 	case stopped:
-		return &loadExit{code: exitStopped}
+		return &exitError{code: exitStopped}
 	case stats.Failed > 0:
-		return &loadExit{code: exitFilesFailed, msg: fmt.Sprintf("%s failed", plural(stats.Failed, "file"))}
+		return &exitError{code: exitFilesFailed, msg: fmt.Sprintf("%s failed", plural(stats.Failed, "file"))}
 	}
 	return nil
 }

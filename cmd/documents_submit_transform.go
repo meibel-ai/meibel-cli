@@ -33,7 +33,7 @@ var documentsSubmitTransformCmd = &cobra.Command{
 	Use:   "submit-transform",
 	Short: "Submit a document transform (async)",
 	Long:  `Upload a document for AI-powered extraction and return immediately. Poll for completion via client.sessions.get(execution_id).`,
-	Example: "meibel documents submit-transform",
+	Example: "meibel api documents submit-transform",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

@@ -16,7 +16,7 @@ var documentsGetDeepTransformStatusCmd = &cobra.Command{
 Arguments:
   job-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel documents get-deep-transform-status <job-id>",
+	Example: "meibel api documents get-deep-transform-status <job-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

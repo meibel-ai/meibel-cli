@@ -17,7 +17,7 @@ Arguments:
   upload-id: required
   datasource-id: required`,
 	Args:  cobra.ExactArgs(2),
-	Example: "meibel datasources file-uploads get <upload-id> <datasource-id>",
+	Example: "meibel api datasources file-uploads get <upload-id> <datasource-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

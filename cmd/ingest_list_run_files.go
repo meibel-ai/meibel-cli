@@ -17,7 +17,7 @@ Arguments:
   run-id: required
   datasource-id: required`,
 	Args:  cobra.ExactArgs(2),
-	Example: "meibel datasources ingest list-run-files <run-id> <datasource-id>",
+	Example: "meibel api datasources ingest list-run-files <run-id> <datasource-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

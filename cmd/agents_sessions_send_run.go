@@ -37,7 +37,7 @@ its turn and its scores (always 'pending' or 'not_configured' here).
 Arguments:
   session-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel agents agents-sessions send-run <session-id>",
+	Example: "meibel api agents sessions send-run <session-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

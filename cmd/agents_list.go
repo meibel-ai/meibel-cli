@@ -24,7 +24,7 @@ var agentsListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List Agents",
 	Long:  `List Agents`,
-	Example: "meibel agents list --offset=<value> --limit=<value>",
+	Example: "meibel api agents list --offset=<value> --limit=<value>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

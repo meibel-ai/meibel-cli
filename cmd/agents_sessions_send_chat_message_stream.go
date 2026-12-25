@@ -33,7 +33,7 @@ which streams incremental deltas by default. Behavior is unchanged from before.
 Arguments:
   session-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel agents agents-sessions send-chat-message-stream <session-id>",
+	Example: "meibel api agents sessions send-chat-message-stream <session-id>",
 	Deprecated: "use \"send-run-stream\" instead",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()

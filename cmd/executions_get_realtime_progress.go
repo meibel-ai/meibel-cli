@@ -16,7 +16,7 @@ var executionsGetRealtimeProgressCmd = &cobra.Command{
 Arguments:
   execution-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel batches executions get-realtime-progress <execution-id>",
+	Example: "meibel api batches executions get-realtime-progress <execution-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

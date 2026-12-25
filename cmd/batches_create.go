@@ -23,7 +23,7 @@ var batchesCreateCmd = &cobra.Command{
 	Use:   "create",
 	Short: "Create Batch Definition",
 	Long:  `Create Batch Definition`,
-	Example: "meibel batches create",
+	Example: "meibel api batches create",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 
