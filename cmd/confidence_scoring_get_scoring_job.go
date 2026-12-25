@@ -16,7 +16,7 @@ var confidenceScoringGetScoringJobCmd = &cobra.Command{
 Arguments:
   job-id: Unique identifier of the scoring job to retrieve.`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel confidence-scoring get-job <job-id>",
+	Example: "meibel api confidence-scoring get-job <job-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

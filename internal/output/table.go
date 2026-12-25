@@ -3,10 +3,13 @@ package output
 import (
 	"fmt"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/lipgloss/table"
 	"golang.org/x/term"
 )
 
@@ -50,34 +53,51 @@ func TerminalWidth() int {
 	return w
 }
 
-// PrintTable prints headers and rows, fitted to the terminal width.
+// PrintTable prints headers and rows, fitted to the terminal width: a styled header over a rule,
+// and columns separated by a gutter, with no other borders so values can be copied cleanly.
 func PrintTable(headers []string, rows [][]string) {
 	if len(headers) == 0 {
 		return
 	}
 	widths := fitWidths(headers, rows, TerminalWidth())
 
-	headerCells := make([]string, 0, len(headers))
-	sepCells := make([]string, 0, len(headers))
-	for i, h := range headers {
-		headerCells = append(headerCells, Styles.TableHeader.Render(padRight(truncate(strings.ToUpper(h), widths[i]), widths[i])))
-		sepCells = append(sepCells, Styles.TableBorder.Render(strings.Repeat("─", widths[i])))
-	}
-	sep := strings.Repeat(" ", gutter)
-	fmt.Println(strings.Join(headerCells, sep))
-	fmt.Println(strings.Join(sepCells, sep))
-
-	for _, row := range rows {
-		cells := make([]string, 0, len(widths))
+	cells := make([][]string, len(rows))
+	for r, row := range rows {
+		cells[r] = make([]string, len(widths))
 		for i := range widths {
-			v := ""
 			if i < len(row) {
-				v = row[i]
+				cells[r][i] = truncate(row[i], widths[i])
 			}
-			cells = append(cells, padRight(truncate(v, widths[i]), widths[i]))
 		}
-		fmt.Println(strings.Join(cells, sep))
 	}
+	head := make([]string, len(headers))
+	for i, h := range headers {
+		head[i] = truncate(strings.ToUpper(h), widths[i])
+	}
+
+	t := table.New().
+		Border(lipgloss.NormalBorder()).
+		BorderTop(false).BorderBottom(false).BorderLeft(false).BorderRight(false).
+		BorderColumn(false).BorderRow(false).BorderHeader(true).
+		BorderStyle(Styles.TableBorder).
+		Headers(head...).
+		Rows(cells...).
+		StyleFunc(func(row, col int) lipgloss.Style {
+			st := lipgloss.NewStyle()
+			if row == table.HeaderRow {
+				st = Styles.TableHeader
+			}
+			if col < len(widths)-1 {
+				return st.Width(widths[col] + gutter).PaddingRight(gutter)
+			}
+			return st.Width(widths[col])
+		})
+	// lipgloss pads every cell to its column width; the last column needs none.
+	lines := strings.Split(t.Render(), "\n")
+	for i, l := range lines {
+		lines[i] = strings.TrimRight(l, " ")
+	}
+	fmt.Println(strings.Join(lines, "\n"))
 }
 
 // fitWidths sizes columns to the natural content width, then squeezes the widest
@@ -138,16 +158,19 @@ func max(a, b int) int {
 	return b
 }
 
-// PrintKeyValue prints a list of key-value pairs.
+// PrintKeyValue prints key-value pairs, sorted by key.
 func PrintKeyValue(pairs map[string]string) {
 	maxWidth := 0
+	keys := make([]string, 0, len(pairs))
 	for k := range pairs {
+		keys = append(keys, k)
 		if n := utf8.RuneCountInString(k); n > maxWidth {
 			maxWidth = n
 		}
 	}
-	for k, v := range pairs {
-		fmt.Printf("%s  %s\n", Styles.Bold.Render(padRight(k+":", maxWidth+1)), v)
+	sort.Strings(keys)
+	for _, k := range keys {
+		fmt.Printf("%s  %s\n", Styles.Bold.Render(padRight(k+":", maxWidth+1)), pairs[k])
 	}
 }
 

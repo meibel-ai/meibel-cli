@@ -27,7 +27,7 @@ var artifactSchemasUpdateCmd = &cobra.Command{
 Arguments:
   artifact-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel artifact-schemas update <artifact-id>",
+	Example: "meibel api artifact-schemas update <artifact-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

@@ -17,7 +17,7 @@ Arguments:
   data-element-id: required
   datasource-id: required`,
 	Args:  cobra.ExactArgs(2),
-	Example: "meibel datasources data-elements get <data-element-id> <datasource-id>",
+	Example: "meibel api datasources data-elements get <data-element-id> <datasource-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

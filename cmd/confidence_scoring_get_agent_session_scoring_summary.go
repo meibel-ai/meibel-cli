@@ -17,7 +17,7 @@ Arguments:
   agent-name: Name of the agent.
   session-id: Agent session ID.`,
 	Args:  cobra.ExactArgs(2),
-	Example: "meibel confidence-scoring get-agent-session-summary <agent-name> <session-id>",
+	Example: "meibel api confidence-scoring get-agent-session-summary <agent-name> <session-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

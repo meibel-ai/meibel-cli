@@ -10,8 +10,11 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"net/url"
 	"path"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // Uploader sends files to a data source through the public upload route, several files per request.
@@ -37,6 +40,16 @@ func (e *UploadError) Error() string {
 	return fmt.Sprintf("%d: %s", e.Status, e.Message)
 }
 
+// FileError is a file that couldn't be read while it was being sent. Only that file fails; the
+// others in its request can go again.
+type FileError struct {
+	Rel string
+	Err error
+}
+
+func (e *FileError) Error() string { return e.Rel + ": " + e.Err.Error() }
+func (e *FileError) Unwrap() error { return e.Err }
+
 // Send uploads files in one request and returns the upload id. sent is called as bytes go out.
 func (u *Uploader) Send(ctx context.Context, datasourceID string, files []File, sent func(int64)) (string, error) {
 	boundary := randomBoundary()
@@ -54,7 +67,8 @@ func (u *Uploader) Send(ctx context.Context, datasourceID string, files []File, 
 	}
 	resp, err := u.HTTP.Do(req)
 	if err != nil {
-		if errors.Is(err, context.Canceled) {
+		var fe *FileError
+		if errors.Is(err, context.Canceled) || errors.As(err, &fe) {
 			return "", err
 		}
 		return "", &UploadError{Message: err.Error(), Retryable: true}
@@ -75,6 +89,104 @@ func (u *Uploader) Send(ctx context.Context, datasourceID string, files []File, 
 		return "", &UploadError{Status: resp.StatusCode, Message: "unexpected reply: " + truncate(string(data), 200)}
 	}
 	return out.UploadID, nil
+}
+
+// ListFolder lists the files directly in one folder of a data source ("" for the top), by file
+// name, with their sizes, from the content route: it reads storage, so a file shows there as soon
+// as it is stored, before Meibel has read and indexed it.
+func (u *Uploader) ListFolder(ctx context.Context, datasourceID, folder string) (map[string]int64, error) {
+	files := map[string]int64{}
+	token := ""
+	for {
+		q := url.Values{"limit": {"1000"}}
+		if folder != "" {
+			q.Set("prefix", folder)
+		}
+		if token != "" {
+			q.Set("continuation_token", token)
+		}
+		data, err := u.get(ctx, "/datasources/"+datasourceID+"/content?"+q.Encode())
+		if err != nil {
+			return nil, err
+		}
+		var page struct {
+			Items []struct {
+				Name string `json:"name"`
+				Type string `json:"type"`
+				Size *int64 `json:"size"`
+			} `json:"items"`
+			ContinuationToken string `json:"continuation_token"`
+		}
+		if err := json.Unmarshal(data, &page); err != nil {
+			return nil, fmt.Errorf("unexpected reply: %s", truncate(string(data), 200))
+		}
+		for _, it := range page.Items {
+			if it.Type == "directory" {
+				continue
+			}
+			size := int64(-1)
+			if it.Size != nil {
+				size = *it.Size
+			}
+			files[it.Name] = size
+		}
+		if page.ContinuationToken == "" || len(page.Items) == 0 {
+			return files, nil
+		}
+		token = page.ContinuationToken
+	}
+}
+
+// get reads a route, waiting and trying again when Meibel is busy: a 429 waits as long as its
+// Retry-After says (a second when it says nothing), a 5xx or a dropped connection backs off.
+func (u *Uploader) get(ctx context.Context, route string) ([]byte, error) {
+	backoff := time.Second
+	for attempt := 0; ; attempt++ {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(u.BaseURL, "/")+route, nil)
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Accept", "application/json")
+		for k, v := range u.Headers {
+			req.Header.Set(k, v)
+		}
+		var wait time.Duration
+		resp, err := u.HTTP.Do(req)
+		switch {
+		case err != nil:
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			wait = backoff
+		default:
+			data, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
+			resp.Body.Close()
+			switch {
+			case resp.StatusCode < 300:
+				return data, nil
+			case resp.StatusCode == http.StatusTooManyRequests:
+				wait = time.Second
+				if secs, perr := strconv.Atoi(resp.Header.Get("Retry-After")); perr == nil && secs > 0 {
+					wait = time.Duration(min(secs, 60)) * time.Second
+				}
+			case resp.StatusCode >= 500:
+				wait = backoff
+			}
+			err = &UploadError{Status: resp.StatusCode, Message: errorMessage(data)}
+			if wait == 0 {
+				return nil, err
+			}
+		}
+		if attempt == 7 {
+			return nil, err
+		}
+		backoff = min(2*backoff, 20*time.Second)
+		select {
+		case <-time.After(wait):
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
 }
 
 func errorMessage(data []byte) string {
@@ -152,7 +264,7 @@ func (r *fileReader) Read(p []byte) (int, error) {
 	if r.rc == nil {
 		rc, err := r.f.Open()
 		if err != nil {
-			return 0, fmt.Errorf("%s: %w", r.f.Rel, err)
+			return 0, &FileError{Rel: r.f.Rel, Err: err}
 		}
 		r.rc = rc
 	}
@@ -171,7 +283,7 @@ func (r *fileReader) Read(p []byte) (int, error) {
 	if err == io.EOF {
 		if r.read < r.f.Size {
 			r.finish()
-			return n, fmt.Errorf("%s changed while it was being sent (now shorter)", r.f.Rel)
+			return n, &FileError{Rel: r.f.Rel, Err: errors.New("changed while it was being sent (now shorter)")}
 		}
 		err = nil
 	}

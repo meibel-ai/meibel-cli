@@ -27,7 +27,7 @@ var downloadsProcessCmd = &cobra.Command{
 Arguments:
   datasource-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel datasources downloads process <datasource-id>",
+	Example: "meibel api datasources downloads process <datasource-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

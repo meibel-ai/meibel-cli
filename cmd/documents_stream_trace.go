@@ -17,7 +17,7 @@ var documentsStreamTraceCmd = &cobra.Command{
 Arguments:
   job-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel documents stream-trace <job-id>",
+	Example: "meibel api documents stream-trace <job-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

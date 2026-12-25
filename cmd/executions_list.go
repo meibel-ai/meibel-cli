@@ -21,7 +21,7 @@ var executionsListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List Batch Executions",
 	Long:  `List Batch Executions`,
-	Example: "meibel batches executions list --input-datasource-id=<value> --offset=<value>",
+	Example: "meibel api batches executions list --input-datasource-id=<value> --offset=<value>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

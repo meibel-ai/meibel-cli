@@ -16,7 +16,7 @@ var ingestGetStatusCmd = &cobra.Command{
 Arguments:
   datasource-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel datasources ingest get-status <datasource-id>",
+	Example: "meibel api datasources ingest get-status <datasource-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

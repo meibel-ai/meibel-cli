@@ -23,7 +23,7 @@ var fileUploadsListContentCmd = &cobra.Command{
 Arguments:
   datasource-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel datasources file-uploads list-content <datasource-id> --prefix=<value> --continuation-token=<value>",
+	Example: "meibel api datasources file-uploads list-content <datasource-id> --prefix=<value> --continuation-token=<value>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

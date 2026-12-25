@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"path"
+	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -53,6 +54,31 @@ func DefaultOptions() Options {
 	}
 }
 
+// Outcomes a load reports per file.
+const (
+	OutcomeStored      = "stored"
+	OutcomeFailed      = "failed"
+	OutcomeUnconfirmed = "unconfirmed" // sent; Meibel had not confirmed it when the load ended
+	OutcomeNotSent     = "not_sent"    // the load stopped first
+)
+
+// Outcome is how one file of a load ended.
+type Outcome struct {
+	Rel      string
+	Size     int64
+	Status   string
+	Reason   string
+	UploadID string
+}
+
+// failuresKept bounds the failures a load keeps in memory; the count stays exact, and a report
+// (--report) has every one.
+const failuresKept = 1000
+
+// pollsPerTick bounds the upload status requests per poll, so thousands of uploads awaiting
+// confirmation are checked in turn rather than all at once.
+const pollsPerTick = 16
+
 // Failure is a file that did not make it, and why.
 type Failure struct {
 	Rel    string `json:"file"`
@@ -68,7 +94,9 @@ type Stats struct {
 	Stored      int       `json:"stored"`
 	Failed      int       `json:"failed"`
 	Unconfirmed int       `json:"unconfirmed"`
-	Failures    []Failure `json:"failures,omitempty"`
+	NotSent     int       `json:"not_sent"`
+	Failures    []Failure `json:"failures,omitempty"` // the first 1000
+	Finding     bool      `json:"-"`                  // files are still being found
 	Recent      []string  `json:"-"`
 	InFlight    int       `json:"-"`
 	Rate        float64   `json:"bytes_per_second"`
@@ -85,22 +113,62 @@ type Engine struct {
 	opts    Options
 	sent    atomic.Int64
 	mu      sync.Mutex
+	more    *sync.Cond // signalled when files are added or the load stops
+	adding  bool       // more files may be added
+	stopped bool
 	queue   []File
 	stats   Stats
 	rate    float64 // bytes per second on one connection, smoothed
-	pending map[string][]File
+	pending map[string]*pendingUpload
 	firstAt time.Time
+	report  func(Outcome)
+}
+
+type pendingUpload struct {
+	files   []File
+	checked time.Time
 }
 
 // NewEngine prepares a load of files into a data source.
 func NewEngine(up *Uploader, datasourceID string, man *Manifest, status StatusFunc, files []File, opts Options) *Engine {
-	e := &Engine{up: up, dsID: datasourceID, man: man, status: status, opts: opts, pending: map[string][]File{}}
+	e := &Engine{up: up, dsID: datasourceID, man: man, status: status, opts: opts, pending: map[string]*pendingUpload{}}
+	e.more = sync.NewCond(&e.mu)
 	e.queue = append(e.queue, files...)
 	for _, f := range files {
 		e.stats.TotalFiles++
 		e.stats.TotalBytes += f.Size
 	}
 	return e
+}
+
+// OnOutcome has report called with how each file ends: stored, failed, unconfirmed or not sent. It
+// is called while the engine holds its lock, so it must be quick. Call it before Run.
+func (e *Engine) OnOutcome(report func(Outcome)) { e.report = report }
+
+// StartAdding lets files be added with Add while the load runs, so it can start before every file
+// is found. Call it before Run, and DoneAdding when there are no more.
+func (e *Engine) StartAdding() {
+	e.mu.Lock()
+	e.adding, e.stats.Finding = true, true
+	e.mu.Unlock()
+}
+
+// Add queues one more file.
+func (e *Engine) Add(f File) {
+	e.mu.Lock()
+	e.queue = append(e.queue, f)
+	e.stats.TotalFiles++
+	e.stats.TotalBytes += f.Size
+	e.mu.Unlock()
+	e.more.Signal()
+}
+
+// DoneAdding says every file has been added.
+func (e *Engine) DoneAdding() {
+	e.mu.Lock()
+	e.adding, e.stats.Finding = false, false
+	e.mu.Unlock()
+	e.more.Broadcast()
 }
 
 // Snapshot returns the load's progress so far.
@@ -130,6 +198,19 @@ func (e *Engine) Run(ctx context.Context) error {
 	polled := make(chan struct{})
 	go func() { defer close(polled); e.poll(pollCtx) }()
 
+	// Wake requests waiting for files when the load stops.
+	sent := make(chan struct{})
+	go func() {
+		select {
+		case <-ctx.Done():
+			e.mu.Lock()
+			e.stopped = true
+			e.mu.Unlock()
+			e.more.Broadcast()
+		case <-sent:
+		}
+	}()
+
 	var wg sync.WaitGroup
 	for i := 0; i < max(1, e.opts.Concurrency); i++ {
 		wg.Add(1)
@@ -145,6 +226,7 @@ func (e *Engine) Run(ctx context.Context) error {
 		}()
 	}
 	wg.Wait()
+	close(sent)
 
 	// Wait for Meibel to confirm what was sent.
 	deadline := time.Now().Add(e.opts.StatusWait)
@@ -161,8 +243,15 @@ func (e *Engine) Run(ctx context.Context) error {
 	<-polled
 
 	e.mu.Lock()
-	for _, files := range e.pending {
-		e.stats.Unconfirmed += len(files)
+	for id, p := range e.pending {
+		for _, f := range p.files {
+			e.stats.Unconfirmed++
+			e.outcomeLocked(f, OutcomeUnconfirmed, "", id)
+		}
+	}
+	for _, f := range e.queue {
+		e.stats.NotSent++
+		e.outcomeLocked(f, OutcomeNotSent, "", "")
 	}
 	e.stats.Done = true
 	e.mu.Unlock()
@@ -173,12 +262,33 @@ func (e *Engine) Run(ctx context.Context) error {
 }
 
 // next takes the next request's files: as many as fit the target size for the measured speed.
+// While files are still being added it waits for a full request's worth; it returns nil when
+// there is nothing left to send or the load stopped.
 func (e *Engine) next() []File {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	for {
+		for e.adding && !e.stopped && !e.fullRequestLocked() {
+			e.more.Wait()
+		}
+		if e.stopped {
+			return nil
+		}
+		if batch := e.takeLocked(); len(batch) > 0 || !e.adding {
+			return batch
+		}
+		// Every file taken was too large to send; wait for more.
+	}
+}
+
+// takeLocked takes the files for one request from the front of the queue.
+func (e *Engine) takeLocked() []File {
 	target := e.targetBytes()
-	// Leave work for the other requests in flight: a short queue of small files is split across them.
-	maxFiles := min(e.opts.MaxFiles, max(1, (len(e.queue)+e.opts.Concurrency-1)/max(1, e.opts.Concurrency)))
+	maxFiles := e.opts.MaxFiles
+	if !e.adding {
+		// Leave work for the other requests in flight: a short queue of small files is split across them.
+		maxFiles = min(maxFiles, max(1, (len(e.queue)+e.opts.Concurrency-1)/max(1, e.opts.Concurrency)))
+	}
 	var batch []File
 	var bytes int64
 	for len(e.queue) > 0 {
@@ -202,6 +312,18 @@ func (e *Engine) next() []File {
 		e.stats.InFlight++
 	}
 	return batch
+}
+
+// fullRequestLocked reports whether the queue holds a full request: MaxFiles files or the target size.
+func (e *Engine) fullRequestLocked() bool {
+	if len(e.queue) >= e.opts.MaxFiles {
+		return true
+	}
+	var bytes int64
+	for _, f := range e.queue {
+		bytes += f.Size
+	}
+	return bytes >= e.targetBytes()
 }
 
 func (e *Engine) targetBytes() int64 {
@@ -243,6 +365,22 @@ func (e *Engine) send(ctx context.Context, batch []File) {
 			e.requeue(batch) // stopped: the next run sends them
 			return
 		}
+		var fe *FileError
+		if errors.As(err, &fe) {
+			// One file couldn't be read: it fails, and the rest go again.
+			var rest []File
+			e.mu.Lock()
+			for _, f := range batch {
+				if f.Rel == fe.Rel {
+					e.failLocked(f, "can't read it: "+fe.Err.Error())
+				} else {
+					rest = append(rest, f)
+				}
+			}
+			e.mu.Unlock()
+			e.requeue(rest)
+			return
+		}
 		var ue *UploadError
 		if errors.As(err, &ue) && ue.Status == http.StatusRequestEntityTooLarge && len(batch) > 1 {
 			// Smaller requests from now on, so the halves are not put back together.
@@ -276,6 +414,7 @@ func (e *Engine) requeue(batch []File) {
 	e.mu.Lock()
 	e.queue = append(append([]File(nil), batch...), e.queue...)
 	e.mu.Unlock()
+	e.more.Broadcast()
 }
 
 func (e *Engine) accepted(batch []File, uploadID string, size int64, took time.Duration) {
@@ -290,7 +429,7 @@ func (e *Engine) accepted(batch []File, uploadID string, size int64, took time.D
 		}
 	}
 	e.stats.SentFiles += len(batch)
-	e.pending[uploadID] = batch
+	e.pending[uploadID] = &pendingUpload{files: batch, checked: time.Now()}
 	for _, f := range batch {
 		if e.man != nil {
 			e.man.Mark(f, StatusSent, uploadID, "")
@@ -304,9 +443,26 @@ func (e *Engine) accepted(batch []File, uploadID string, size int64, took time.D
 
 func (e *Engine) failLocked(f File, reason string) {
 	e.stats.Failed++
-	e.stats.Failures = append(e.stats.Failures, Failure{Rel: f.Rel, Reason: reason})
+	if len(e.stats.Failures) < failuresKept {
+		e.stats.Failures = append(e.stats.Failures, Failure{Rel: f.Rel, Reason: reason})
+	}
 	if e.man != nil {
 		e.man.Mark(f, StatusFailed, "", reason)
+	}
+	e.outcomeLocked(f, OutcomeFailed, reason, "")
+}
+
+func (e *Engine) storedLocked(f File, uploadID string) {
+	e.stats.Stored++
+	if e.man != nil {
+		e.man.Mark(f, StatusStored, uploadID, "")
+	}
+	e.outcomeLocked(f, OutcomeStored, "", uploadID)
+}
+
+func (e *Engine) outcomeLocked(f File, status, reason, uploadID string) {
+	if e.report != nil {
+		e.report(Outcome{Rel: f.Rel, Size: f.Size, Status: status, Reason: reason, UploadID: uploadID})
 	}
 }
 
@@ -332,6 +488,13 @@ func (e *Engine) poll(ctx context.Context) {
 		for id := range e.pending {
 			ids = append(ids, id)
 		}
+		// The longest unchecked first.
+		sort.Slice(ids, func(i, j int) bool { return e.pending[ids[i]].checked.Before(e.pending[ids[j]].checked) })
+		ids = ids[:min(len(ids), pollsPerTick)]
+		now := time.Now()
+		for _, id := range ids {
+			e.pending[id].checked = now
+		}
 		e.mu.Unlock()
 		for _, id := range ids {
 			st, err := e.status(ctx, id)
@@ -349,7 +512,11 @@ func (e *Engine) poll(ctx context.Context) {
 func (e *Engine) settle(uploadID string, st *UploadStatus) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	batch := e.pending[uploadID]
+	p := e.pending[uploadID]
+	if p == nil {
+		return
+	}
+	batch := p.files
 	var left []File
 	for _, f := range batch {
 		out, ok := st.Files[f.Rel]
@@ -364,10 +531,7 @@ func (e *Engine) settle(uploadID string, st *UploadStatus) {
 			}
 			e.failLocked(f, reason)
 		case ok && out.Stored, st.Done && !ok:
-			e.stats.Stored++
-			if e.man != nil {
-				e.man.Mark(f, StatusStored, uploadID, "")
-			}
+			e.storedLocked(f, uploadID)
 		default:
 			left = append(left, f)
 		}
@@ -378,13 +542,10 @@ func (e *Engine) settle(uploadID string, st *UploadStatus) {
 			// Done, but these files were neither stored nor failed in the reply: count them stored,
 			// since Meibel finished the upload without reporting a problem.
 			for _, f := range left {
-				e.stats.Stored++
-				if e.man != nil {
-					e.man.Mark(f, StatusStored, uploadID, "")
-				}
+				e.storedLocked(f, uploadID)
 			}
 		}
 		return
 	}
-	e.pending[uploadID] = left
+	p.files = left
 }

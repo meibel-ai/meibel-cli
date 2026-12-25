@@ -16,7 +16,7 @@ var documentsListChildrenCmd = &cobra.Command{
 Arguments:
   job-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel documents list-children <job-id>",
+	Example: "meibel api documents list-children <job-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

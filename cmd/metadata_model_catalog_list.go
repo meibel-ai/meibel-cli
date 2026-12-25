@@ -17,7 +17,7 @@ var metadataModelCatalogListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List Metadata Model Catalog",
 	Long:  `List Metadata Model Catalog`,
-	Example: "meibel metadata-model-catalog list --scope=<value>",
+	Example: "meibel api metadata-model-catalog list --scope=<value>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

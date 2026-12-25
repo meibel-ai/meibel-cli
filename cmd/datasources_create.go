@@ -23,7 +23,7 @@ var datasourcesCreateCmd = &cobra.Command{
 	Use:   "create",
 	Short: "Create Datasource",
 	Long:  `Create Datasource`,
-	Example: "meibel datasources create",
+	Example: "meibel api datasources create",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

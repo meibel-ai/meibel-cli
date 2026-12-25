@@ -23,7 +23,7 @@ var documentsMoveCmd = &cobra.Command{
 	Use:   "move",
 	Short: "Move documents into a datasource (async)",
 	Long:  `Move documents (identified by their parse job IDs, e.g. the job_id returned by parseDocument) into an existing datasource or a newly created one. Returns a workflow_id to poll for completion.`,
-	Example: "meibel documents move",
+	Example: "meibel api documents move",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

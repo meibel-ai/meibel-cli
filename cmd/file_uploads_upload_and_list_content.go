@@ -35,7 +35,7 @@ var fileUploadsUploadAndListContentCmd = &cobra.Command{
 Arguments:
   datasource-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel datasources file-uploads and-list-content <datasource-id> --trigger-ingest=<value> --parse-priority=<value>",
+	Example: "meibel api datasources file-uploads and-list-content <datasource-id> --trigger-ingest=<value> --parse-priority=<value>",
 	Hidden: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()

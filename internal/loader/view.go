@@ -10,14 +10,17 @@ import (
 	"github.com/charmbracelet/bubbles/progress"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/meibel-ai/meibel-cli/internal/output"
 )
 
+// The CLI's palette (internal/output), so a load looks like the rest of meibel.
 var (
-	styleTitle = lipgloss.NewStyle().Bold(true)
-	styleMuted = lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "#64748B", Dark: "#7D8590"})
-	styleOK    = lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "#15803D", Dark: "#9ECE6A"})
-	styleBad   = lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "#B91C1C", Dark: "#F7768E"})
-	styleKey   = lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "#334155", Dark: "#C0CAF5"})
+	styleTitle = output.Styles.Bold
+	styleMuted = output.Styles.Muted
+	styleOK    = output.Styles.Success
+	styleBad   = lipgloss.NewStyle().Foreground(output.ColorError)
+	styleKey   = lipgloss.NewStyle().Foreground(output.ColorPrimary)
 )
 
 type tickMsg time.Time
@@ -34,16 +37,16 @@ type viewModel struct {
 	quitting bool
 }
 
-// RunWithView runs a load while showing its progress in the terminal. Ctrl+C stops it; what was
-// not sent goes on the next run.
+// RunWithView runs a load while showing its progress in the terminal. Ctrl+C stops it, and it
+// returns context.Canceled; what was not sent goes on the next run.
 func RunWithView(ctx context.Context, e *Engine, title string) (Stats, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	m := viewModel{
 		engine:   e,
 		title:    title,
-		sentBar:  progress.New(progress.WithDefaultGradient(), progress.WithWidth(40)),
-		storeBar: progress.New(progress.WithSolidFill("#9ECE6A"), progress.WithWidth(40)),
+		sentBar:  progress.New(progress.WithGradient("#93C5FD", "#2563EB"), progress.WithWidth(40)), // Meibel blue
+		storeBar: progress.New(progress.WithSolidFill("#10B981"), progress.WithWidth(40)),           // output.ColorSuccess
 		cancel:   cancel,
 	}
 	p := tea.NewProgram(m)
@@ -79,9 +82,7 @@ func (m viewModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tick()
 	case doneMsg:
 		m.stats = m.engine.Snapshot()
-		if msg.err != nil && msg.err != context.Canceled {
-			m.err = msg.err
-		}
+		m.err = msg.err // context.Canceled when stopped, so the caller can say so
 		return m, tea.Quit
 	case tea.WindowSizeMsg:
 		w := min(max(msg.Width-50, 20), 50)
@@ -93,15 +94,18 @@ func (m viewModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m viewModel) View() string {
 	s := m.stats
 	var b strings.Builder
-	fmt.Fprintf(&b, "\n  %s %s\n\n", styleTitle.Render(m.title),
-		styleMuted.Render(fmt.Sprintf("← %d files · %s", s.TotalFiles, HumanBytes(s.TotalBytes))))
+	found := fmt.Sprintf("← %d files · %s", s.TotalFiles, HumanBytes(s.TotalBytes))
+	if s.Finding {
+		found += " so far, still finding files…"
+	}
+	fmt.Fprintf(&b, "\n  %s %s\n\n", styleTitle.Render(m.title), styleMuted.Render(found))
 
 	sentPct := 0.0
 	if s.TotalBytes > 0 {
 		sentPct = float64(s.SentBytes) / float64(s.TotalBytes)
 	}
 	left := ""
-	if s.Rate > 0 && s.SentBytes < s.TotalBytes {
+	if s.Rate > 0 && s.SentBytes < s.TotalBytes && !s.Finding {
 		left = styleMuted.Render("  ~" + (time.Duration(float64(s.TotalBytes-s.SentBytes)/s.Rate) * time.Second).Round(time.Second).String() + " left")
 	}
 	fmt.Fprintf(&b, "  Sent     %s  %s / %s  %s/s%s\n", m.sentBar.ViewAs(sentPct),
@@ -126,7 +130,7 @@ func (m viewModel) View() string {
 			fmt.Fprintf(&b, "    %s %s  %s\n", styleBad.Render("•"), f.Rel, styleMuted.Render(truncate(f.Reason, 90)))
 		}
 	}
-	if s.SentBytes >= s.TotalBytes && s.TotalFiles > 0 && !s.Done {
+	if s.SentBytes >= s.TotalBytes && s.TotalFiles > 0 && !s.Done && !s.Finding {
 		b.WriteString("\n" + styleMuted.Render("  All sent. Waiting for Meibel to confirm each file is stored…") + "\n")
 	}
 	if m.quitting {
@@ -156,6 +160,10 @@ func RunPlain(ctx context.Context, e *Engine, w io.Writer, every time.Duration) 
 }
 
 func plainLine(w io.Writer, s Stats) {
-	fmt.Fprintf(w, "sent %s / %s (%d / %d files) · stored %d · failed %d · %s/s\n",
-		HumanBytes(s.SentBytes), HumanBytes(s.TotalBytes), s.SentFiles, s.TotalFiles, s.Stored, s.Failed, HumanBytes(int64(s.Rate)))
+	finding := ""
+	if s.Finding {
+		finding = " · still finding files"
+	}
+	fmt.Fprintf(w, "sent %s / %s (%d / %d files) · stored %d · failed %d · %s/s%s\n",
+		HumanBytes(s.SentBytes), HumanBytes(s.TotalBytes), s.SentFiles, s.TotalFiles, s.Stored, s.Failed, HumanBytes(int64(s.Rate)), finding)
 }

@@ -31,7 +31,7 @@ var documentsParseCmd = &cobra.Command{
 	Use:   "parse",
 	Short: "Parse a document (async)",
 	Long:  `Upload a document for asynchronous parsing. Returns a job ID to track progress. The document is also added to the project's default datasource and ingested, unless ingest=false.`,
-	Example: "meibel documents parse --ingest=<value>",
+	Example: "meibel api documents parse --ingest=<value>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

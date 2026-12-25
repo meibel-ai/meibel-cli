@@ -16,7 +16,7 @@ var batchesGetByCatalogUrnCmd = &cobra.Command{
 	Use:   "get-by-catalog-urn",
 	Short: "Get Batch Definition By Catalog Urn",
 	Long:  `Get Batch Definition By Catalog Urn`,
-	Example: "meibel batches get-by-catalog-urn",
+	Example: "meibel api batches get-by-catalog-urn",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

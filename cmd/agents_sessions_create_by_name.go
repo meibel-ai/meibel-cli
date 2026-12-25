@@ -33,7 +33,7 @@ Resolves the current latest published version at runtime — callers do not need
 Arguments:
   name: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel agents agents-sessions create-by-name <name>",
+	Example: "meibel api agents sessions create-by-name <name>",
 	Deprecated: "use \"create\" instead",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()

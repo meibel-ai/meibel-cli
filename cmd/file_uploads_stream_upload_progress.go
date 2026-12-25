@@ -17,7 +17,7 @@ var fileUploadsStreamUploadProgressCmd = &cobra.Command{
 Arguments:
   upload-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel datasources file-uploads stream-progress <upload-id>",
+	Example: "meibel api datasources file-uploads stream-progress <upload-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

@@ -40,7 +40,7 @@ Every other event, and the 'completion', is unchanged.
 Arguments:
   session-id: required`,
 	Args:  cobra.ExactArgs(1),
-	Example: "meibel agents agents-sessions send-run-stream <session-id>",
+	Example: "meibel api agents sessions send-run-stream <session-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

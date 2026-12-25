@@ -18,7 +18,7 @@ Arguments:
   job-id: required
   datasource-id: required`,
 	Args:  cobra.ExactArgs(2),
-	Example: "meibel datasources downloads stream-progress <job-id> <datasource-id>",
+	Example: "meibel api datasources downloads stream-progress <job-id> <datasource-id>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

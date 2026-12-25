@@ -5,11 +5,13 @@ package cmd
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/charmbracelet/huh"
@@ -32,7 +34,12 @@ var (
 	loadConcurrency int
 	loadDryRun      bool
 	loadYes         bool
+	loadReport      string
 )
+
+// remoteCheckers is how many files are checked against the data source at once; each new folder
+// costs one request, and Meibel limits requests a second.
+const remoteCheckers = 4
 
 var datasourcesLoadCmd = &cobra.Command{
 	Use:   "load <paths…> [--into NAME]",
@@ -48,14 +55,24 @@ Only new files are sent. The loader skips files this folder already sent (it kee
 .meibel/loads/) and files the data source already holds with the same path and size. Hidden files,
 empty files, files over --max-size, and anything matching .meibelignore or .gitignore are skipped.
 
-Several requests go at once, each sized to finish well within the five-minute limit on a request.
-Stop with Ctrl+C at any time; running the same command again sends what is left.`,
+In a terminal, the loader shows what it found and asks before sending. With --yes, --json, or
+when output is piped, it starts sending as soon as it finds files, so a large folder doesn't wait
+for the whole folder to be read. Several requests go at once, each sized to finish well within the
+five-minute limit on a request. Stop with Ctrl+C at any time; running the same command again
+sends what is left.
+
+--report writes one line per file: stored, failed (with the reason), unconfirmed, not sent,
+already here, already sent, or skipped. It is CSV when the name ends in .csv, else JSON Lines.
+
+Exit codes: 0 when every file was sent and none failed (some may still be being stored), 1 when the
+load couldn't run, 2 when some files failed, 130 when stopped with Ctrl+C.`,
 	Example: `  meibel datasources load ./signed --into Contracts --dry-run
   meibel datasources load ./signed ./amendments --into Contracts
   meibel datasources load 'exports/**/*.pdf' --into Contracts --exclude '**/drafts/**'
+  meibel datasources load /mnt/share/contracts --into Contracts --yes --report load.csv
   find . -name '*.pdf' -mtime -7 | meibel datasources load - --into Contracts --yes --json`,
 	Args: cobra.MinimumNArgs(1),
-	RunE: runDatasourcesLoad,
+	RunE: withExitCode(runDatasourcesLoad),
 }
 
 func init() {
@@ -70,7 +87,8 @@ func init() {
 	f.IntVar(&loadConcurrency, "concurrency", 4, "requests in flight at once")
 	f.BoolVar(&loadDryRun, "dry-run", false, "show what would be sent, and send nothing")
 	f.BoolVarP(&loadYes, "yes", "y", false, "don't ask for confirmation")
-	datasourcesCmd.AddCommand(datasourcesLoadCmd)
+	f.StringVar(&loadReport, "report", "", "write each file's outcome to this file (CSV if it ends in .csv, else JSON Lines)")
+	datasourcesGroupCmd.AddCommand(datasourcesLoadCmd)
 }
 
 func runDatasourcesLoad(cmd *cobra.Command, args []string) error {
@@ -104,72 +122,238 @@ func runDatasourcesLoad(cmd *cobra.Command, args []string) error {
 		say("Loading into %s, the project's default data source. Use --into to choose another.\n", ds.Name)
 	}
 
-	say("Looking at %s…\n", strings.Join(args, " "))
-	found, err := loader.Discover(args, loader.DiscoverOptions{Filter: filter, Stdin: os.Stdin, Archives: !loadNoArchives})
-	if err != nil {
-		return err
-	}
-	defer found.Close()
-
 	manifest, err := loader.OpenManifest(".", ds.Id)
 	if err != nil {
 		return fmt.Errorf("can't read the load record: %w", err)
 	}
+	defer manifest.Close()
+	var report *loader.Report
+	if loadReport != "" {
+		if report, err = loader.CreateReport(loadReport); err != nil {
+			return fmt.Errorf("can't write the report: %w", err)
+		}
+		defer report.Close()
+	}
+
+	// The walk stops when the load ends, however it ends.
+	walkCtx, stopWalk := context.WithCancel(ctx)
+	defer stopWalk()
+
+	// What the data source already holds is read folder by folder, for the folders being loaded.
 	var remote *loader.Remote
-	if !loadNoCheck && !created && len(found.Files) > 0 {
-		say("Checking what %s already holds…\n", ds.Name)
-		remote, err = remoteFiles(ctx, ds.Id)
-		if err != nil {
-			say("Couldn't list what %s holds (%v); sending everything not sent from here before.\n", ds.Name, err)
-			remote = nil
-		}
+	if !loadNoCheck && !created {
+		up := newUploader()
+		remote = loader.NewFolderRemote(walkCtx, func(ctx context.Context, folder string) (map[string]int64, error) {
+			return up.ListFolder(ctx, ds.Id, folder)
+		})
 	}
-	plan := loader.MakePlan(found, manifest, remote)
-
-	if jsonOutput && loadDryRun {
-		return printJSON(planJSON(ds, plan))
-	}
-	if !jsonOutput {
-		printPlan(ds, plan)
-	}
-	if loadDryRun || len(plan.ToSend) == 0 {
-		return nil
-	}
-	if interactive && !loadYes {
-		ok := true
-		err := huh.NewForm(huh.NewGroup(huh.NewConfirm().
-			Title(fmt.Sprintf("Load %s (%s) into %s?", plural(len(plan.ToSend), "new file"), loader.HumanBytes(plan.SendBytes), ds.Name)).
-			Affirmative("Load").Negative("Not now").Value(&ok))).Run()
-		if err != nil || !ok {
-			return err
-		}
-	}
-
+	discover := loader.DiscoverOptions{Filter: filter, Stdin: os.Stdin, Archives: !loadNoArchives, Context: walkCtx}
 	opts := loader.DefaultOptions()
 	opts.Concurrency = loadConcurrency
-	engine := loader.NewEngine(newUploader(), ds.Id, manifest, uploadStatus(ds.Id), plan.ToSend, opts)
-	var stats loader.Stats
-	switch {
-	case interactive:
-		stats, err = loader.RunWithView(ctx, engine, ds.Name)
-	default:
-		stats, err = loader.RunPlain(ctx, engine, os.Stderr, 5*time.Second)
+
+	var (
+		engine     *loader.Engine
+		tally      *loader.Tally
+		found      *loader.Discovery
+		walkErr    error
+		discovered = make(chan struct{})
+		stream     = !loadDryRun && (loadYes || !interactive)
+	)
+	if stream {
+		// Send files as they are found: the walk feeds a queue, and checkers take each file from it,
+		// compare it with the record and the data source, and pass new files to the engine.
+		tally = &loader.Tally{}
+		engine = loader.NewEngine(newUploader(), ds.Id, manifest, uploadStatus(ds.Id), nil, opts)
+		engine.StartAdding()
+		files := make(chan loader.File, 10_000)
+		discover.OnFile = func(f loader.File) {
+			select {
+			case files <- f:
+			case <-walkCtx.Done():
+			}
+		}
+		discover.OnSkip = func(s loader.Skipped) {
+			tally.Skip(s)
+			if report != nil {
+				report.Skipped(s)
+			}
+		}
+		go func() {
+			defer close(files)
+			var err error
+			found, err = loader.Discover(args, discover)
+			if err != nil && walkCtx.Err() == nil {
+				walkErr = err
+				stopWalk()
+			}
+		}()
+		go func() {
+			defer close(discovered)
+			defer engine.DoneAdding()
+			var checkers sync.WaitGroup
+			for i := 0; i < remoteCheckers; i++ {
+				checkers.Add(1)
+				go func() {
+					defer checkers.Done()
+					for f := range files {
+						d := loader.Decide(f, manifest, remote)
+						tally.Count(f, d)
+						switch {
+						case d == loader.Send:
+							engine.Add(f)
+						case report != nil:
+							report.Add(decisionOutcome(f, d))
+						}
+					}
+				}()
+			}
+			checkers.Wait()
+		}()
+		say("Sending new files from %s as they are found…\n", strings.Join(args, " "))
+	} else {
+		say("Looking at %s…\n", strings.Join(args, " "))
+		found, err = loader.Discover(args, discover)
+		if errors.Is(err, context.Canceled) {
+			return &exitError{code: exitStopped}
+		}
+		if err != nil {
+			return err
+		}
+		if remote != nil {
+			say("Checking what %s already holds…\n", ds.Name)
+			remote.Prefetch(found.Files, remoteCheckers)
+			warnUnread(remote, ds, say)
+		}
+		plan := loader.MakePlan(found, manifest, remote)
+		tally = plan.Tally()
+		if report != nil {
+			reportPlan(report, plan)
+		}
+		if jsonOutput && loadDryRun {
+			out := tallyJSON(ds, tally)
+			types := map[string]int{}
+			for _, t := range plan.ByType() {
+				types[t.Type] = t.Files
+			}
+			out["new_by_type"] = types
+			return printJSON(out)
+		}
+		if !jsonOutput {
+			printPlan(ds, plan)
+		}
+		if loadDryRun || len(plan.ToSend) == 0 {
+			return nil
+		}
+		if !loadYes {
+			ok := true
+			err := huh.NewForm(huh.NewGroup(huh.NewConfirm().
+				Title(fmt.Sprintf("Load %s (%s) into %s?", plural(len(plan.ToSend), "new file"), loader.HumanBytes(plan.SendBytes), ds.Name)).
+				Affirmative("Load").Negative("Not now").Value(&ok))).Run()
+			if err != nil || !ok {
+				return err
+			}
+		}
+		engine = loader.NewEngine(newUploader(), ds.Id, manifest, uploadStatus(ds.Id), plan.ToSend, opts)
+		close(discovered)
 	}
+	if report != nil {
+		engine.OnOutcome(report.Add)
+	}
+
+	var stats loader.Stats
+	if interactive {
+		stats, err = loader.RunWithView(walkCtx, engine, ds.Name)
+	} else {
+		stats, err = loader.RunPlain(walkCtx, engine, os.Stderr, 5*time.Second)
+	}
+	stopWalk()
+	<-discovered
+	if found != nil {
+		found.Close()
+	}
+	stopped := errors.Is(err, context.Canceled) && walkErr == nil
+	if err != nil && errors.Is(err, context.Canceled) {
+		err = nil
+	}
+	if err == nil {
+		err = walkErr
+	}
+	if report != nil {
+		if rerr := report.Close(); rerr != nil {
+			say("Couldn't finish the report: %v\n", rerr)
+		}
+	}
+	if stream && remote != nil {
+		warnUnread(remote, ds, say)
+	}
+	if walkErr != nil && stats.SentFiles == 0 {
+		return walkErr // a path that doesn't exist, say: nothing to summarise
+	}
+
 	if jsonOutput {
-		out := map[string]any{"datasource_id": ds.Id, "datasource": ds.Name, "record": manifest.Path()}
+		out := tallyJSON(ds, tally)
 		b, _ := json.Marshal(stats)
 		json.Unmarshal(b, &out)
-		out["stopped"] = err == context.Canceled
-		return printJSON(out)
+		out["record"] = manifest.Path()
+		out["stopped"] = stopped
+		if loadReport != "" {
+			out["report"] = loadReport
+		}
+		if err := printJSON(out); err != nil {
+			return err
+		}
+	} else {
+		if stream {
+			printFound(ds, tally)
+		}
+		printSummary(ds, stats, manifest.Path(), stopped)
+		if loadReport != "" {
+			say("Report: %s\n", loadReport)
+		}
 	}
-	printSummary(ds, stats, manifest.Path(), err == context.Canceled)
-	if err != nil && err != context.Canceled {
+	switch {
+	case err != nil:
 		return err
-	}
-	if stats.Failed > 0 {
-		return fmt.Errorf("%d files failed", stats.Failed)
+	case stopped:
+		return &exitError{code: exitStopped}
+	case stats.Failed > 0:
+		return &exitError{code: exitFilesFailed, msg: fmt.Sprintf("%s failed", plural(stats.Failed, "file"))}
 	}
 	return nil
+}
+
+// warnUnread says when folders of the data source couldn't be read, so their files count as new.
+func warnUnread(r *loader.Remote, ds *sdk.DatasourceResponse, say func(string, ...any)) {
+	if n := r.Failed(); n > 0 {
+		say("Couldn't read %s of %s, so files there count as new without checking whether %s already holds them.\n",
+			plural(n, "folder"), ds.Name, ds.Name)
+	}
+}
+
+func decisionOutcome(f loader.File, d loader.Decision) loader.Outcome {
+	status := loader.ReportAlreadySent
+	if d == loader.AlreadyHere {
+		status = loader.ReportAlreadyHere
+	}
+	return loader.Outcome{Rel: f.Rel, Size: f.Size, Status: status}
+}
+
+// reportPlan writes the files a planned load leaves alone, and in a dry run the ones it would send.
+func reportPlan(r *loader.Report, p *loader.Plan) {
+	for _, s := range p.Skipped {
+		r.Skipped(s)
+	}
+	for _, f := range p.AlreadyHere {
+		r.Add(decisionOutcome(f, loader.AlreadyHere))
+	}
+	for _, f := range p.AlreadySent {
+		r.Add(decisionOutcome(f, loader.AlreadySent))
+	}
+	if loadDryRun {
+		for _, f := range p.ToSend {
+			r.Add(loader.Outcome{Rel: f.Rel, Size: f.Size, Status: loader.ReportWouldSend})
+		}
+	}
 }
 
 // defaultDatasourceName is what Meibel names a project's default data source. The public API doesn't
@@ -223,26 +407,6 @@ func resolveDatasource(ctx context.Context, nameOrID string, create, dryRun bool
 		}
 		return nil, false, fmt.Errorf("%d data sources are named %q; use an id: %s", len(matches), nameOrID, strings.Join(ids, ", "))
 	}
-}
-
-// remoteFiles lists the data source's files with their paths and sizes.
-func remoteFiles(ctx context.Context, datasourceID string) (*loader.Remote, error) {
-	r := loader.NewRemote()
-	limit := int64(500)
-	iter := client.Datasources.DataElements.List(ctx, datasourceID, &sdk.DataElementsListOptions{Limit: &limit})
-	for iter.Next(ctx) {
-		el := iter.Item()
-		p := el.Name
-		if el.Path != nil && *el.Path != "" {
-			p = *el.Path
-		}
-		size := int64(-1)
-		if el.Size != nil {
-			size = *el.Size
-		}
-		r.Add(p, size)
-	}
-	return r, iter.Err()
 }
 
 func newUploader() *loader.Uploader {
@@ -320,21 +484,37 @@ func printPlan(ds *sdk.DatasourceResponse, p *loader.Plan) {
 	fmt.Fprintf(w, "\nTo load: %s · %s (%s)\n\n", plural(len(p.ToSend), "file"), loader.HumanBytes(p.SendBytes), strings.Join(types, " · "))
 }
 
-func planJSON(ds *sdk.DatasourceResponse, p *loader.Plan) map[string]any {
-	types := map[string]int{}
-	for _, t := range p.ByType() {
-		types[t.Type] = t.Files
-	}
+func tallyJSON(ds *sdk.DatasourceResponse, t *loader.Tally) map[string]any {
 	skipped := map[string]int{}
-	for _, r := range p.SkipReasons() {
+	for _, r := range t.SkipReasons() {
 		skipped[r.Type] = r.Files
 	}
 	return map[string]any{
 		"datasource_id": ds.Id, "datasource": ds.Name,
-		"found": p.FoundFiles, "found_bytes": p.FoundBytes,
-		"already_here": len(p.AlreadyHere), "already_sent": len(p.AlreadySent),
-		"skipped": skipped, "new": len(p.ToSend), "new_bytes": p.SendBytes, "new_by_type": types,
+		"found": t.Found, "found_bytes": t.FoundBytes,
+		"already_here": t.AlreadyHere, "already_sent": t.AlreadySent,
+		"skipped": skipped, "new": t.New, "new_bytes": t.NewBytes,
 	}
+}
+
+// printFound says what a load that sent files as it found them found.
+func printFound(ds *sdk.DatasourceResponse, t *loader.Tally) {
+	w := os.Stderr
+	fmt.Fprintf(w, "\nFound %s · %s: %d new", plural(t.Found, "file"), loader.HumanBytes(t.FoundBytes), t.New)
+	if t.AlreadyHere > 0 {
+		fmt.Fprintf(w, " · %d already in %s", t.AlreadyHere, ds.Name)
+	}
+	if t.AlreadySent > 0 {
+		fmt.Fprintf(w, " · %d already sent from this folder", t.AlreadySent)
+	}
+	var skipped int
+	for _, r := range t.SkipReasons() {
+		skipped += r.Files
+	}
+	if skipped > 0 {
+		fmt.Fprintf(w, " · %d skipped", skipped)
+	}
+	fmt.Fprintln(w)
 }
 
 func printSummary(ds *sdk.DatasourceResponse, s loader.Stats, record string, stopped bool) {
@@ -343,6 +523,9 @@ func printSummary(ds *sdk.DatasourceResponse, s loader.Stats, record string, sto
 	switch {
 	case stopped:
 		fmt.Fprintf(w, "Stopped. Sent %d of %d files; requests in flight may also have arrived. Run the same command to send the rest.\n", s.SentFiles, s.TotalFiles)
+	case s.TotalFiles == 0:
+		fmt.Fprintf(w, "Nothing new to load into %s.\nRecord: %s\n", ds.Name, record)
+		return
 	case s.Failed == 0 && s.Unconfirmed == 0:
 		fmt.Fprintf(w, "Loaded %s into %s.\n", plural(s.Stored, "file"), ds.Name)
 	default:
@@ -351,8 +534,18 @@ func printSummary(ds *sdk.DatasourceResponse, s loader.Stats, record string, sto
 	if s.Unconfirmed > 0 {
 		fmt.Fprintf(w, "%d files are still being stored; they show in `meibel datasources data-elements list %s`.\n", s.Unconfirmed, ds.Id)
 	}
-	for _, f := range s.Failures {
+	const shown = 20
+	for _, f := range s.Failures[:min(len(s.Failures), shown)] {
 		fmt.Fprintf(w, "  ✗ %s  %s\n", f.Rel, f.Reason)
+	}
+	if s.Failed > shown {
+		more := fmt.Sprintf("  …and %d more", s.Failed-shown)
+		if loadReport != "" {
+			more += " (all of them are in the report)"
+		} else {
+			more += "; --report lists all of them"
+		}
+		fmt.Fprintln(w, more)
 	}
 	if s.Failed > 0 {
 		fmt.Fprintln(w, "Fix them and run the same command again; only these files are sent.")

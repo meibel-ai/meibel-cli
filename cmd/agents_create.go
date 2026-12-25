@@ -23,7 +23,7 @@ var agentsCreateCmd = &cobra.Command{
 	Use:   "create",
 	Short: "Create Agent",
 	Long:  `Create Agent`,
-	Example: "meibel agents create",
+	Example: "meibel api agents create",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

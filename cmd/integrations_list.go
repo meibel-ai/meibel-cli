@@ -12,7 +12,7 @@ var integrationsListCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List Integrations",
 	Long:  `List Integrations`,
-	Example: "meibel integrations list",
+	Example: "meibel api integrations list",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 

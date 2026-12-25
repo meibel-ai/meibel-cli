@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/viper"
 	"github.com/meibel-ai/meibel-cli/internal/config"
 	"github.com/meibel-ai/meibel-cli/internal/output"
+	"github.com/meibel-ai/meibel-cli/internal/tree"
 	"github.com/meibel-ai/meibel-cli/internal/tui"
 	"github.com/meibel-ai/meibel-cli/internal/version"
 	sdk "github.com/meibel-ai/meibel-go/v2"
@@ -54,6 +55,20 @@ var rootCmd = &cobra.Command{
 
 		client = sdk.NewClient(opts...)
 
+		// Name lookups call the API directly, with the same address and credentials.
+		lookupBase := viper.GetString("base_url")
+		if lookupBase == "" {
+			lookupBase = "https://api.meibel.ai/v2"
+		}
+		lookupHeaders := map[string]string{}
+		if apiKey := viper.GetString("api_key"); apiKey != "" {
+			lookupHeaders["Meibel-API-Key"] = apiKey
+		}
+		if token := viper.GetString("token"); token != "" {
+			lookupHeaders["Authorization"] = "Bearer " + token
+		}
+		tree.Configure(lookupBase, lookupHeaders)
+
 		// Set output format
 		output.SetWide(wideOutput)
 		output.SetBrowse(browseOutput)
@@ -70,8 +85,10 @@ var rootCmd = &cobra.Command{
 
 // Execute runs the root command.
 func Execute() {
+	buildTree()
+	tree.InstallHelp(rootCmd)
 	if err := rootCmd.Execute(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		output.PrintError(err.Error())
 		os.Exit(1)
 	}
 }

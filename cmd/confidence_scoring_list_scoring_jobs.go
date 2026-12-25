@@ -25,7 +25,7 @@ var confidenceScoringListScoringJobsCmd = &cobra.Command{
 	Use:   "list-jobs",
 	Short: "List scoring jobs",
 	Long:  `List confidence scoring jobs, optionally filtered by identity context fields. All filters are combined with AND logic.`,
-	Example: "meibel confidence-scoring list-jobs --agent-name=<value> --agent-version=<value>",
+	Example: "meibel api confidence-scoring list-jobs --agent-name=<value> --agent-version=<value>",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx := context.Background()
 
