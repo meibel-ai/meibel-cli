@@ -21,9 +21,19 @@ type Spinner struct {
 	done chan struct{}
 }
 
+// label, when set, replaces the message a generated command passes to StartSpinner: the command
+// people typed describes the work better than the API operation's name.
+var label string
+
+// SetLabel sets the message spinners show instead of their own.
+func SetLabel(s string) { label = s }
+
 // StartSpinner begins displaying a spinner with the given message. Always call
 // Stop, ideally via defer, or the program will keep drawing.
 func StartSpinner(message string) *Spinner {
+	if label != "" {
+		message = label
+	}
 	if !term.IsTerminal(int(os.Stderr.Fd())) {
 		return &Spinner{}
 	}

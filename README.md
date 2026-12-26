@@ -65,7 +65,7 @@ Commands from 2.1 and earlier are under `meibel api`, with their API names.
 
 ## Documentation
 
-- [API reference](https://docs.meibel.ai/api-reference/overview)
+- [API reference](https://docs.meibel.ai/api-reference/introduction)
 - [CLI guide](https://docs.meibel.ai/sdk/cli)
 
 ## License

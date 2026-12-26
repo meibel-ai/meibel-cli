@@ -10,7 +10,16 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 	"github.com/meibel-ai/meibel-cli/internal/output"
+	"github.com/meibel-ai/meibel-cli/internal/tree"
 )
+
+// named is "Production (prj_…)", or the id alone when the name is unknown.
+func named(name, id string) string {
+	if name == "" {
+		return id
+	}
+	return name + " (" + id + ")"
+}
 
 var configCmd = &cobra.Command{
 	Use:   "config",
@@ -54,8 +63,8 @@ var configInitCmd = &cobra.Command{
 					).
 					Value(&environment),
 				huh.NewInput().
-					Title("Project ID").
-					Description("Your project ID (e.g. prj_3bXMbz...)").
+					Title("Project ID (optional)").
+					Description("Only for --browser links to the dashboard. Commands always work in the API key's project.").
 					Value(&projectID),
 			),
 		)
@@ -142,11 +151,14 @@ var configShowCmd = &cobra.Command{
 			fmt.Println("Base URL:    (not set)")
 		}
 
-		projectID := viper.GetString("project_id")
-		if projectID != "" {
-			fmt.Printf("Project ID:  %s\n", projectID)
+		// An API key belongs to one project, and every command works in it.
+		if id, ok := tree.Me(cmd.Context()); ok && id.ProjectID != "" {
+			fmt.Printf("Project:     %s, in %s (from the API key)\n", named(id.ProjectName, id.ProjectID), named(id.OrgName, id.OrgID))
 		} else {
-			fmt.Println("Project ID:  (not set)")
+			fmt.Println("Project:     the API key's project")
+		}
+		if projectID := viper.GetString("project_id"); projectID != "" {
+			fmt.Printf("Project ID:  %s (only for --browser links to the dashboard)\n", projectID)
 		}
 
 		return nil

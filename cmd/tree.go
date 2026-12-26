@@ -183,6 +183,7 @@ meibel datasources show ds_8f2kQ1`,
 		Example: `meibel datasources files Contracts
 meibel datasources files Contracts --stage-status failed`,
 		Args:    []tree.Arg{{Target: 0, Lookup: lookupDatasourceId}},
+		Columns: []string{"id", "name", "size", "media_type", "updated_at"},
 	}))
 	datasourcesGroupCmd.AddCommand(tree.Wrap(dataElementsSearchCmd, tree.Spec{
 		Use:     "search DATASOURCE",
@@ -231,6 +232,7 @@ meibel datasources files Contracts --stage-status failed`,
 	integrationsGroupCmd.AddCommand(tree.Wrap(integrationsListCmd, tree.Spec{
 		Use:     "list",
 		Short:   "List integrations",
+		Columns: []string{"id", "name", "connector_name", "sync_status"},
 	}))
 	integrationsGroupCmd.AddCommand(tree.Wrap(integrationsGetCmd, tree.Spec{
 		Use:     "show INTEGRATION-ID",
@@ -240,6 +242,7 @@ meibel datasources files Contracts --stage-status failed`,
 	agentsGroupCmd.AddCommand(tree.Wrap(agentsListCmd, tree.Spec{
 		Use:     "list",
 		Short:   "List agents",
+		Columns: []string{"agent_id", "display_name", "last_execution_status", "last_execution_time"},
 	}))
 	agentsGroupCmd.AddCommand(tree.Wrap(agentsGetCmd, tree.Spec{
 		Use:     "show AGENT",
@@ -264,6 +267,7 @@ meibel datasources files Contracts --stage-status failed`,
 		Use:     "list AGENT",
 		Short:   "List an agent's sessions",
 		Args:    []tree.Arg{{Target: 0, Lookup: lookupAgentId}},
+		Columns: []string{"session_id", "status", "start_time", "messages_count", "agent_version"},
 	}))
 	agentsSessionsGroupCmd.AddCommand(tree.Wrap(agentsSessionsCreateCmd, tree.Spec{
 		Use:     "create AGENT",
@@ -280,6 +284,7 @@ meibel agents sessions create "Contract reviewer" --version latest`,
 		Use:     "list AGENT",
 		Short:   "List an agent's versions",
 		Args:    []tree.Arg{{Target: 0, Lookup: lookupAgentId}},
+		Columns: []string{"created_at", "kind", "from_version", "to_version", "actor"},
 	}))
 	agentsVersionsGroupCmd.AddCommand(tree.Wrap(versionsGetCmd, tree.Spec{
 		Use:     "show AGENT VERSION",
@@ -339,6 +344,7 @@ meibel agents sessions create "Contract reviewer" --version latest`,
 	batchesGroupCmd.AddCommand(tree.Wrap(batchesListCmd, tree.Spec{
 		Use:     "list",
 		Short:   "List batches",
+		Columns: []string{"id", "name", "mode", "created_at"},
 	}))
 	batchesGroupCmd.AddCommand(tree.Wrap(batchesGetByIdCmd, tree.Spec{
 		Use:     "show BATCH",
@@ -368,6 +374,7 @@ meibel agents sessions create "Contract reviewer" --version latest`,
 	batchesGroupCmd.AddCommand(tree.Wrap(executionsListCmd, tree.Spec{
 		Use:     "runs",
 		Short:   "List batch runs",
+		Columns: []string{"id", "status", "total_items", "succeeded", "failed", "start_time"},
 	}))
 	batchesGroupCmd.AddCommand(tree.Wrap(executionsGetByIdCmd, tree.Spec{
 		Use:     "status EXECUTION-ID",
@@ -392,6 +399,7 @@ meibel agents sessions create "Contract reviewer" --version latest`,
 	schemasGroupCmd.AddCommand(tree.Wrap(artifactSchemasListCmd, tree.Spec{
 		Use:     "list",
 		Short:   "List schemas",
+		Columns: []string{"id", "name", "type", "description"},
 	}))
 	schemasGroupCmd.AddCommand(tree.Wrap(artifactSchemasGetCmd, tree.Spec{
 		Use:     "show SCHEMA",

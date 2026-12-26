@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
+	"github.com/meibel-ai/meibel-cli/internal/output"
 	"github.com/meibel-ai/meibel-cli/internal/tui"
 )
 
@@ -27,10 +28,11 @@ Arguments:
 		artifactId := args[0]
 
 		if !artifactSchemasDeleteForce {
-			fmt.Print("Are you sure? [y/N] ")
-			var confirm string
-			fmt.Scanln(&confirm)
-			if confirm != "y" && confirm != "Y" {
+			ok, err := output.ConfirmDelete(args)
+			if err != nil {
+				return err
+			}
+			if !ok {
 				fmt.Println("Cancelled")
 				return nil
 			}
@@ -52,4 +54,5 @@ func init() {
 	artifactSchemasCmd.AddCommand(artifactSchemasDeleteCmd)
 
 	artifactSchemasDeleteCmd.Flags().BoolVarP(&artifactSchemasDeleteForce, "force", "f", false, "skip confirmation prompt")
+	artifactSchemasDeleteCmd.Flags().BoolVarP(&artifactSchemasDeleteForce, "yes", "y", false, "skip confirmation prompt (same as --force)")
 }

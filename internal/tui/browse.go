@@ -123,10 +123,10 @@ func (m *browseModel) rebuild() {
 		BorderForeground(lipgloss.Color("#6B7280")).
 		BorderBottom(true).
 		Bold(true).
-		Foreground(lipgloss.Color("#7C3AED"))
+		Foreground(lipgloss.AdaptiveColor{Light: "#1D4ED8", Dark: "#60A5FA"})
 	s.Selected = s.Selected.
 		Foreground(lipgloss.Color("#F9FAFB")).
-		Background(lipgloss.Color("#7C3AED")).
+		Background(lipgloss.AdaptiveColor{Light: "#1D4ED8", Dark: "#60A5FA"}).
 		Bold(true)
 	t.SetStyles(s)
 

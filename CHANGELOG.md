@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.2.0
+
+Built against meibel-go v2.2.0 (Meibel API 0.6.38).
 
 ### Commands people type
 
@@ -11,6 +13,21 @@
 - **The 2.1 command names are gone.** Their operations are under `meibel api` with their API names (`api datasources data-elements list <id>`, `api agents sessions …`, which was `agents agents-sessions`). A mistyped command fails with a suggestion (`Did you mean show?`) instead of printing help.
 - **`agents sessions create AGENT --deployment prod`** (or `--version latest`) starts a session without JSON.
 - **Help and output look the same everywhere:** help is laid out with grouped commands, examples, and flags with their types. Errors are marked, and a wrong call shows how to make it. Tables are drawn with lipgloss, and the colours are Meibel's blue.
+
+### Where commands go
+
+- **The environment and project at a glance.** At a terminal, a command sent to an API other than production starts with one line naming it, such as `● dev · Acme / Production`. It goes to stderr and is left out of `--json` and piped output.
+- **`meibel config show` names the project** the API key works in, and `meibel api me get` returns the organization and project as JSON. The project comes from the API key; the `project_id` setting only builds `--browser` links.
+- **The `datasources load` confirmation names the project** as well as the data source.
+
+### Output and safety
+
+- **`show` prints every resource**, as aligned lines with nested fields dotted (`connector.type`, `files.total`). A data source used to print nothing at a terminal.
+- **Lists show the columns that matter** (`agents list` leads with `agent_id`; `batches runs` shows status and counts), times to the minute in local time, and sizes as KB, MB and GB. Ids are never cut short. `--wide` shows every column.
+- **Errors carry the API's own message**, such as `Agent … has no deployment 'nope'.`, instead of `request failed`.
+- **Deletes take `-y`/`--yes`** as well as `-f`/`--force`. A delete with no terminal to confirm on fails with exit 1 and says to pass `--force`, instead of printing `Cancelled` and exiting 0.
+- **Wrong ids are named.** Passing an agent's version id says which `agent_id` to use; an unknown id says no item has that id or name.
+- `meibel api confidence-scoring list-modules` lists the confidence scoring modules, and `batches create`/`update` take `confidence_configs`.
 
 ### `meibel datasources load` for large folders
 

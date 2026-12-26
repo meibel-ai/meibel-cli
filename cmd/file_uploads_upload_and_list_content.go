@@ -30,7 +30,7 @@ var (
 var fileUploadsUploadAndListContentCmd = &cobra.Command{
 	Use:   "and-list-content <datasource-id>",
 	Short: "Upload Content (sync)",
-	Long:  `Upload Content (sync)
+	Long:  `Uploads files to a file-upload datasource and waits until they are stored. Only file-upload datasources accept uploads. A datasource that syncs from an integration or crawls a website returns 409, and nothing is written.
 
 Arguments:
   datasource-id: required`,

@@ -20,6 +20,7 @@ import (
 	"golang.org/x/term"
 
 	"github.com/meibel-ai/meibel-cli/internal/loader"
+	"github.com/meibel-ai/meibel-cli/internal/tree"
 	sdk "github.com/meibel-ai/meibel-go/v2"
 )
 
@@ -248,6 +249,7 @@ func runDatasourcesLoad(cmd *cobra.Command, args []string) error {
 			ok := true
 			err := huh.NewForm(huh.NewGroup(huh.NewConfirm().
 				Title(fmt.Sprintf("Load %s (%s) into %s?", plural(len(plan.ToSend), "new file"), loader.HumanBytes(plan.SendBytes), ds.Name)).
+				Description(projectLine(cmd)).
 				Affirmative("Load").Negative("Not now").Value(&ok))).Run()
 			if err != nil || !ok {
 				return err
@@ -532,7 +534,7 @@ func printSummary(ds *sdk.DatasourceResponse, s loader.Stats, record string, sto
 		fmt.Fprintf(w, "Sent %d files to %s · stored %d · failed %d.\n", s.SentFiles, ds.Name, s.Stored, s.Failed)
 	}
 	if s.Unconfirmed > 0 {
-		fmt.Fprintf(w, "%d files are still being stored; they show in `meibel datasources data-elements list %s`.\n", s.Unconfirmed, ds.Id)
+		fmt.Fprintf(w, "%d files are still being stored; they show in `meibel datasources files %s`.\n", s.Unconfirmed, ds.Id)
 	}
 	const shown = 20
 	for _, f := range s.Failures[:min(len(s.Failures), shown)] {
@@ -550,7 +552,7 @@ func printSummary(ds *sdk.DatasourceResponse, s loader.Stats, record string, sto
 	if s.Failed > 0 {
 		fmt.Fprintln(w, "Fix them and run the same command again; only these files are sent.")
 	}
-	fmt.Fprintf(w, "Reading and indexing continue in Meibel: `meibel datasources ingest get-status %s`.\nRecord: %s\n", ds.Id, record)
+	fmt.Fprintf(w, "Reading and indexing continue in Meibel: `meibel datasources status %s`.\nRecord: %s\n", ds.Id, record)
 }
 
 func plural(n int, noun string) string {
@@ -564,4 +566,13 @@ func printJSON(v any) error {
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
 	return enc.Encode(v)
+}
+
+// projectLine names where a load goes, for its confirmation: "In Acme / Production". Empty when the
+// API can't say.
+func projectLine(cmd *cobra.Command) string {
+	if id, ok := tree.Me(cmd.Context()); ok && id.Label() != "" {
+		return "In " + id.Label()
+	}
+	return ""
 }
