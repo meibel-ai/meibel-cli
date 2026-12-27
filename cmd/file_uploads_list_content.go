@@ -18,7 +18,7 @@ var (
 var fileUploadsListContentCmd = &cobra.Command{
 	Use:   "list-content <datasource-id>",
 	Short: "List Content",
-	Long:  `List Content
+	Long:  `Lists the files uploaded to this datasource, one folder level at a time: folders first, then files, each by name. Page through a large folder with 'limit' and 'continuation_token'. This lists only what was uploaded to Meibel. A datasource that syncs from an integration or bucket returns nothing here even though it has files; list those with 'GET /datasources/{datasource_id}/data-elements'.
 
 Arguments:
   datasource-id: required`,
@@ -59,7 +59,7 @@ Arguments:
 func init() {
 	fileUploadsCmd.AddCommand(fileUploadsListContentCmd)
 
-	fileUploadsListContentCmd.Flags().StringVarP(&fileUploadsListContentPrefix, "prefix", "", "", "Filter content by path prefix")
-	fileUploadsListContentCmd.Flags().StringVarP(&fileUploadsListContentContinuationToken, "continuation-token", "", "", "Token for pagination")
-	fileUploadsListContentCmd.Flags().Int64VarP(&fileUploadsListContentLimit, "limit", "", 1000, "Maximum items to return")
+	fileUploadsListContentCmd.Flags().StringVarP(&fileUploadsListContentPrefix, "prefix", "", "", "Folder to list, such as `reports/2026`. Omit for the top level")
+	fileUploadsListContentCmd.Flags().StringVarP(&fileUploadsListContentContinuationToken, "continuation-token", "", "", "The previous page's `continuation_token`, to get the next page")
+	fileUploadsListContentCmd.Flags().Int64VarP(&fileUploadsListContentLimit, "limit", "", 1000, "Maximum entries (folders and files) per page")
 }

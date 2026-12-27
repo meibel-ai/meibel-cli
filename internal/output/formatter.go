@@ -5,7 +5,10 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"sort"
 	"strings"
+	"time"
+	"unicode/utf8"
 
 	"golang.org/x/term"
 )
@@ -54,6 +57,29 @@ func GetFormat() Format {
 	return currentFormat
 }
 
+// defaultColumns are the columns the running command's lists show, when Print is given none.
+var defaultColumns []string
+
+// SetDefaultColumns sets the columns lists show by default for the running command.
+func SetDefaultColumns(cols []string) { defaultColumns = cols }
+
+// ConfirmDelete asks on the terminal whether to delete what args name. Without a terminal to ask
+// on it returns an error, so a script fails instead of quietly deleting nothing.
+func ConfirmDelete(args []string) (bool, error) {
+	what := "it"
+	if len(args) > 0 {
+		what = strings.Join(args, " ")
+	}
+	if !term.IsTerminal(int(os.Stdin.Fd())) {
+		return false, fmt.Errorf("not deleting %s: there is no terminal to confirm on. Pass --force (or --yes) to delete without asking", what)
+	}
+	fmt.Fprintf(os.Stderr, "Delete %s? [y/N] ", what)
+	var answer string
+	fmt.Scanln(&answer)
+	answer = strings.ToLower(strings.TrimSpace(answer))
+	return answer == "y" || answer == "yes", nil
+}
+
 // IsTerminal returns true if stdout is a terminal.
 func IsTerminal() bool {
 	return term.IsTerminal(int(os.Stdout.Fd()))
@@ -65,6 +91,9 @@ func IsTerminal() bool {
 // table view; it comes from config and is ignored for non-collections and for
 // JSON output.
 func Print(data interface{}, preferredColumns ...string) error {
+	if len(preferredColumns) == 0 {
+		preferredColumns = defaultColumns
+	}
 	activePreferred = preferredColumns
 	format := currentFormat
 
@@ -185,6 +214,10 @@ func printTable(data interface{}) error {
 		// "pagination": {...}} or {"datasources": [...]} — which as a struct would
 		// render as one unreadable line of Go literals. Render the collection.
 		if coll, ok := unwrapCollection(v); ok {
+			if coll.Len() == 0 {
+				fmt.Println(Styles.Muted.Render("(no items)"))
+				return nil
+			}
 			return printSliceAsTable(coll)
 		}
 		return printStructAsTable(v)
@@ -240,6 +273,11 @@ func unwrapCollection(v reflect.Value) (reflect.Value, bool) {
 	for i := 0; i < t.NumField(); i++ {
 		if !t.Field(i).IsExported() {
 			continue
+		}
+		// An object with its own id is a resource that happens to hold a list (a data
+		// source and its tables), not an envelope around one.
+		if jsonFieldName(t.Field(i)) == "id" {
+			return reflect.Value{}, false
 		}
 		f := unwrapValue(v.Field(i))
 		if f.Kind() != reflect.Slice && f.Kind() != reflect.Array {
@@ -318,8 +356,42 @@ func printSliceAsTable(v reflect.Value) error {
 		headers, rows = projectColumns(headers, rows, idx)
 	}
 
+	humanizeSizes(headers, rows)
 	PrintTable(headers, rows)
 	return nil
+}
+
+// humanizeSizes shows byte counts in size columns as KB, MB and GB.
+func humanizeSizes(headers []string, rows [][]string) {
+	for c, h := range headers {
+		lh := strings.ToLower(h)
+		if lh != "size" && !strings.HasSuffix(lh, "_bytes") && !strings.HasSuffix(lh, "size_bytes") {
+			continue
+		}
+		for _, r := range rows {
+			if c >= len(r) {
+				continue
+			}
+			var n float64
+			if _, err := fmt.Sscanf(r[c], "%g", &n); err != nil || n < 0 {
+				continue
+			}
+			r[c] = humanBytes(n)
+		}
+	}
+}
+
+func humanBytes(n float64) string {
+	units := []string{"B", "KB", "MB", "GB", "TB"}
+	i := 0
+	for n >= 1000 && i < len(units)-1 {
+		n /= 1000
+		i++
+	}
+	if i == 0 {
+		return fmt.Sprintf("%.0f B", n)
+	}
+	return fmt.Sprintf("%.1f %s", n, units[i])
 }
 
 // projectColumns reduces headers and rows to the given column indices.
@@ -347,52 +419,136 @@ func projectColumns(headers []string, rows [][]string, idx []int) ([]string, [][
 }
 
 func printStructAsTable(v reflect.Value) error {
+	var keys []string
 	t := v.Type()
-
-	fmt.Println(Styles.Title.Render(t.Name()))
-
-	for i := 0; i < v.NumField(); i++ {
-		field := t.Field(i)
-		value := v.Field(i)
-
-		// Skip unexported fields
-		if !field.IsExported() {
-			continue
+	for i := 0; i < t.NumField(); i++ {
+		if t.Field(i).IsExported() {
+			keys = append(keys, jsonFieldName(t.Field(i)))
 		}
-
-		name := jsonFieldName(field)
-
-		// Handle pointer values
-		displayValue := value
-		if value.Kind() == reflect.Ptr {
-			if value.IsNil() {
-				fmt.Printf("  %s: %s\n",
-					Styles.Bold.Render(name),
-					Styles.Muted.Render("-"))
-				continue
-			}
-			displayValue = value.Elem()
-		}
-
-		fmt.Printf("  %s: %v\n",
-			Styles.Bold.Render(name),
-			displayValue.Interface())
 	}
-
-	return nil
+	return printObject(v.Interface(), keys)
 }
 
 func printMapAsTable(v reflect.Value) error {
-	keys := v.MapKeys()
+	return printObject(v.Interface(), nil)
+}
 
-	for _, key := range keys {
-		value := v.MapIndex(key)
-		fmt.Printf("  %s: %v\n",
-			Styles.Bold.Render(fmt.Sprintf("%v", key.Interface())),
-			value.Interface())
+// printObject prints one object as aligned "key  value" lines, in keys order (sorted when keys is
+// nil). It goes through the object's JSON so the names and values are the ones --json shows:
+// nested objects become dotted keys, lists of values are joined, and lists of objects are counted.
+func printObject(obj interface{}, keys []string) error {
+	raw, err := json.Marshal(obj)
+	if err != nil {
+		return printJSON(obj)
 	}
-
+	var m map[string]interface{}
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return printJSON(obj)
+	}
+	if keys == nil {
+		for k := range m {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+	}
+	var lines [][2]string
+	for _, k := range keys {
+		if val, ok := m[k]; ok {
+			flattenValue(k, val, &lines)
+		}
+	}
+	width := 0
+	for _, l := range lines {
+		if n := utf8.RuneCountInString(l[0]); n > width {
+			width = n
+		}
+	}
+	for _, l := range lines {
+		fmt.Printf("%s  %s\n", Styles.Bold.Render(padRight(l[0], width)), l[1])
+	}
 	return nil
+}
+
+func flattenValue(key string, val interface{}, lines *[][2]string) {
+	switch x := val.(type) {
+	case nil:
+		*lines = append(*lines, [2]string{key, Styles.Muted.Render("-")})
+	case map[string]interface{}:
+		if len(x) == 0 {
+			*lines = append(*lines, [2]string{key, Styles.Muted.Render("-")})
+			return
+		}
+		sub := make([]string, 0, len(x))
+		for k := range x {
+			sub = append(sub, k)
+		}
+		sort.Strings(sub)
+		for _, k := range sub {
+			flattenValue(key+"."+k, x[k], lines)
+		}
+	case []interface{}:
+		if len(x) == 0 {
+			*lines = append(*lines, [2]string{key, Styles.Muted.Render("none")})
+			return
+		}
+		parts := make([]string, 0, len(x))
+		for _, item := range x {
+			switch item.(type) {
+			case map[string]interface{}, []interface{}:
+				noun := "items"
+				if len(x) == 1 {
+					noun = "item"
+				}
+				*lines = append(*lines, [2]string{key, Styles.Muted.Render(fmt.Sprintf("%d %s (--json shows them)", len(x), noun))})
+				return
+			}
+			parts = append(parts, scalarString(item))
+		}
+		*lines = append(*lines, [2]string{key, strings.Join(parts, ", ")})
+	case string:
+		if x == "" {
+			*lines = append(*lines, [2]string{key, Styles.Muted.Render("-")})
+			return
+		}
+		*lines = append(*lines, [2]string{key, x})
+	default:
+		*lines = append(*lines, [2]string{key, scalarString(x)})
+	}
+}
+
+func scalarString(v interface{}) string {
+	if f, ok := v.(float64); ok && f == float64(int64(f)) {
+		return fmt.Sprintf("%d", int64(f))
+	}
+	return fmt.Sprintf("%v", v)
+}
+
+// timestampLayouts are the timestamp forms API responses use, tried in order.
+var timestampLayouts = []string{
+	time.RFC3339Nano,
+	"2006-01-02 15:04:05.999999999-07:00",
+	"2006-01-02 15:04:05.999999999-07",
+	"2006-01-02 15:04:05.999999999 -0700 MST",
+	"2006-01-02T15:04:05.999999999",
+}
+
+// cellString is a table cell: timestamps to the minute, in local time; everything else as is.
+// JSON output keeps the full value.
+func cellString(v interface{}) string {
+	switch x := v.(type) {
+	case time.Time:
+		return x.Local().Format("2006-01-02 15:04")
+	case string:
+		if len(x) >= 19 && len(x) <= 40 && x[4] == '-' {
+			for _, layout := range timestampLayouts {
+				if t, err := time.Parse(layout, x); err == nil {
+					return t.Local().Format("2006-01-02 15:04")
+				}
+			}
+		}
+		return x
+	}
+	return fmt.Sprintf("%v", v)
 }
 
 func structSliceToTable(v reflect.Value) ([]string, [][]string) {
@@ -440,7 +596,7 @@ func structSliceToTable(v reflect.Value) ([]string, [][]string) {
 				}
 				value = value.Elem()
 			}
-			row = append(row, fmt.Sprintf("%v", value.Interface()))
+			row = append(row, cellString(value.Interface()))
 		}
 		rows = append(rows, row)
 	}

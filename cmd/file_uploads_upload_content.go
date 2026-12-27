@@ -29,7 +29,7 @@ var (
 var fileUploadsUploadContentCmd = &cobra.Command{
 	Use:   "content <datasource-id>",
 	Short: "Upload Content (async)",
-	Long:  `Upload Content (async)
+	Long:  `Uploads files to a file-upload datasource and returns right away; follow 'sse_url' for progress. Only file-upload datasources accept uploads. A datasource that syncs from an integration or crawls a website returns 409, and nothing is written.
 
 Arguments:
   datasource-id: required`,

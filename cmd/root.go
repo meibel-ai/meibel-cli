@@ -79,13 +79,37 @@ var rootCmd = &cobra.Command{
 			output.SetFormat(output.FormatJSON)
 		}
 
+		// A one-line mark on the terminal naming the organization and project, and the environment outside production.
+		if !jsonOutput && marksEnvironment(cmd) {
+			output.PrintEnvironment(viper.GetString("base_url"), "https://api.meibel.ai/v2", func() string {
+				id, _ := tree.Me(cmd.Context())
+				return id.Label()
+			})
+		}
+
 		return nil
 	},
+}
+
+// marksEnvironment reports whether cmd shows the project mark: not for help, version or
+// shell completion, whose output is read by the shell.
+func marksEnvironment(cmd *cobra.Command) bool {
+	for c := cmd; c != nil; c = c.Parent() {
+		switch c.Name() {
+		case "completion", cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd, "help", "version":
+			return false
+		}
+	}
+	return true
 }
 
 // Execute runs the root command.
 func Execute() {
 	buildTree()
+	tree.OnRun = func(s tree.Spec) {
+		output.SetDefaultColumns(s.Columns)
+		tui.SetLabel(s.Short)
+	}
 	tree.InstallHelp(rootCmd)
 	if err := rootCmd.Execute(); err != nil {
 		output.PrintError(err.Error())

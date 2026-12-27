@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
+	"github.com/meibel-ai/meibel-cli/internal/output"
 	"github.com/meibel-ai/meibel-cli/internal/tui"
 )
 
@@ -29,10 +30,11 @@ Arguments:
 		agentId := args[0]
 
 		if !agentsDeleteForce {
-			fmt.Print("Are you sure? [y/N] ")
-			var confirm string
-			fmt.Scanln(&confirm)
-			if confirm != "y" && confirm != "Y" {
+			ok, err := output.ConfirmDelete(args)
+			if err != nil {
+				return err
+			}
+			if !ok {
 				fmt.Println("Cancelled")
 				return nil
 			}
@@ -54,4 +56,5 @@ func init() {
 	agentsCmd.AddCommand(agentsDeleteCmd)
 
 	agentsDeleteCmd.Flags().BoolVarP(&agentsDeleteForce, "force", "f", false, "skip confirmation prompt")
+	agentsDeleteCmd.Flags().BoolVarP(&agentsDeleteForce, "yes", "y", false, "skip confirmation prompt (same as --force)")
 }

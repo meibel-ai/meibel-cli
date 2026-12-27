@@ -127,12 +127,24 @@ func fitWidths(headers []string, rows [][]string, avail int) []int {
 		return widths
 	}
 
+	// Ids are copied into the next command, so they are squeezed last.
+	isID := make([]bool, len(headers))
+	for i, h := range headers {
+		lh := strings.ToLower(h)
+		isID[i] = lh == "id" || strings.HasSuffix(lh, "_id")
+	}
 	for total(widths) > budget {
-		// Squeeze the widest column that is still above the floor.
-		victim, best := -1, minColWidth
-		for i, w := range widths {
-			if w > best {
-				victim, best = i, w
+		// Squeeze the widest column that is still above the floor, ids only when nothing else is.
+		victim := -1
+		for pass := 0; pass < 2 && victim < 0; pass++ {
+			best := minColWidth
+			for i, w := range widths {
+				if (pass == 0) == isID[i] {
+					continue
+				}
+				if w > best {
+					victim, best = i, w
+				}
 			}
 		}
 		if victim < 0 {

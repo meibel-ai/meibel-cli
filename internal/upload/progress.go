@@ -10,7 +10,7 @@ import (
 )
 
 var (
-	barFilled  = lipgloss.NewStyle().Foreground(lipgloss.Color("#7C3AED"))
+	barFilled  = lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "#1D4ED8", Dark: "#60A5FA"})
 	barEmpty   = lipgloss.NewStyle().Foreground(lipgloss.Color("#374151"))
 	labelStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#9CA3AF"))
 	pctStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("#F9FAFB")).Bold(true)

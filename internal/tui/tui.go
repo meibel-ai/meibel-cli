@@ -13,7 +13,7 @@ import (
 
 // Color palette
 var (
-	colorPrimary = lipgloss.Color("#7C3AED")
+	colorPrimary = lipgloss.AdaptiveColor{Light: "#1D4ED8", Dark: "#60A5FA"}
 	colorSuccess = lipgloss.Color("#10B981")
 	colorError   = lipgloss.Color("#EF4444")
 	colorMuted   = lipgloss.Color("#6B7280")

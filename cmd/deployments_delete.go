@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
+	"github.com/meibel-ai/meibel-cli/internal/output"
 	"github.com/meibel-ai/meibel-cli/internal/tui"
 	sdk "github.com/meibel-ai/meibel-go/v2"
 )
@@ -31,10 +32,11 @@ Arguments:
 		name := args[1]
 
 		if !deploymentsDeleteForce {
-			fmt.Print("Are you sure? [y/N] ")
-			var confirm string
-			fmt.Scanln(&confirm)
-			if confirm != "y" && confirm != "Y" {
+			ok, err := output.ConfirmDelete(args)
+			if err != nil {
+				return err
+			}
+			if !ok {
 				fmt.Println("Cancelled")
 				return nil
 			}
@@ -62,4 +64,5 @@ func init() {
 
 	deploymentsDeleteCmd.Flags().StringVarP(&deploymentsDeleteChangeNote, "change-note", "", "", "Why, recorded in the history")
 	deploymentsDeleteCmd.Flags().BoolVarP(&deploymentsDeleteForce, "force", "f", false, "skip confirmation prompt")
+	deploymentsDeleteCmd.Flags().BoolVarP(&deploymentsDeleteForce, "yes", "y", false, "skip confirmation prompt (same as --force)")
 }

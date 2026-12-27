@@ -28,10 +28,11 @@ Arguments:
 		datasourceId := args[0]
 
 		if !datasourcesDeleteForce {
-			fmt.Print("Are you sure? [y/N] ")
-			var confirm string
-			fmt.Scanln(&confirm)
-			if confirm != "y" && confirm != "Y" {
+			ok, err := output.ConfirmDelete(args)
+			if err != nil {
+				return err
+			}
+			if !ok {
 				fmt.Println("Cancelled")
 				return nil
 			}
@@ -52,4 +53,5 @@ func init() {
 	datasourcesCmd.AddCommand(datasourcesDeleteCmd)
 
 	datasourcesDeleteCmd.Flags().BoolVarP(&datasourcesDeleteForce, "force", "f", false, "skip confirmation prompt")
+	datasourcesDeleteCmd.Flags().BoolVarP(&datasourcesDeleteForce, "yes", "y", false, "skip confirmation prompt (same as --force)")
 }

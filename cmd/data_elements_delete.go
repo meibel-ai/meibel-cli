@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/spf13/cobra"
+	"github.com/meibel-ai/meibel-cli/internal/output"
 	"github.com/meibel-ai/meibel-cli/internal/tui"
 )
 
@@ -29,10 +30,11 @@ Arguments:
 		datasourceId := args[1]
 
 		if !dataElementsDeleteForce {
-			fmt.Print("Are you sure? [y/N] ")
-			var confirm string
-			fmt.Scanln(&confirm)
-			if confirm != "y" && confirm != "Y" {
+			ok, err := output.ConfirmDelete(args)
+			if err != nil {
+				return err
+			}
+			if !ok {
 				fmt.Println("Cancelled")
 				return nil
 			}
@@ -54,4 +56,5 @@ func init() {
 	dataElementsCmd.AddCommand(dataElementsDeleteCmd)
 
 	dataElementsDeleteCmd.Flags().BoolVarP(&dataElementsDeleteForce, "force", "f", false, "skip confirmation prompt")
+	dataElementsDeleteCmd.Flags().BoolVarP(&dataElementsDeleteForce, "yes", "y", false, "skip confirmation prompt (same as --force)")
 }

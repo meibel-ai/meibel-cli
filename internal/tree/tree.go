@@ -55,7 +55,12 @@ type Spec struct {
 	GroupID string // help section, for a top-level command
 	Args    []Arg
 	Body    []BodyFlag
+	Columns []string // table columns a list shows by default
 }
+
+// OnRun, when set, is called with a command's Spec before its generated command runs, so output
+// can use the Spec's columns and wording.
+var OnRun func(Spec)
 
 var (
 	baseURL string
@@ -110,6 +115,9 @@ func Wrap(target *cobra.Command, s Spec) *cobra.Command {
 			}
 			if err := fillBody(cmd, s.Body); err != nil {
 				return err
+			}
+			if OnRun != nil {
+				OnRun(s)
 			}
 			return run(target, cmd, targetArgs)
 		},
@@ -287,7 +295,19 @@ func (l *Lookup) Resolve(ctx context.Context, value string) (string, error) {
 	case 1:
 		return matches[0], nil
 	case 0:
+		// A value that is another field of one item (an agent's version id, say) names that item
+		// the wrong way: say which id to use.
+		for _, it := range items {
+			for k, v := range it {
+				if k != l.ID && str(v) == value && looksLikeID(value) {
+					return "", fmt.Errorf("%s %q is addressed by its %s, %s; %q is its %s", l.Noun, itemName(it, l.NameFields), l.ID, str(it[l.ID]), value, k)
+				}
+			}
+		}
 		msg := fmt.Sprintf("no %s is named %q", l.Noun, value)
+		if looksLikeID(value) {
+			msg = fmt.Sprintf("no %s has the id or name %q", l.Noun, value)
+		}
 		if l.List != "" {
 			msg += fmt.Sprintf("; `%s` lists them", l.List)
 		}
@@ -386,4 +406,19 @@ func str(v any) string {
 		return fmt.Sprintf("%v", t)
 	}
 	return ""
+}
+
+var idLike = regexp.MustCompile(`^([a-z]{2,4}_[A-Za-z0-9]{8,}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$`)
+
+// looksLikeID reports whether value has the shape of an id (a UUID, or a prefixed id such as
+// ds_8f2kQ1aB) rather than of a name.
+func looksLikeID(value string) bool { return idLike.MatchString(value) }
+
+func itemName(it map[string]any, fields []string) string {
+	for _, f := range fields {
+		if n := str(it[f]); n != "" {
+			return n
+		}
+	}
+	return "?"
 }
