@@ -79,7 +79,7 @@ var rootCmd = &cobra.Command{
 			output.SetFormat(output.FormatJSON)
 		}
 
-		// A one-line mark on the terminal when commands go to an API other than production.
+		// A one-line mark on the terminal naming the organization and project, and the environment outside production.
 		if !jsonOutput && marksEnvironment(cmd) {
 			output.PrintEnvironment(viper.GetString("base_url"), "https://api.meibel.ai/v2", func() string {
 				id, _ := tree.Me(cmd.Context())
@@ -91,7 +91,7 @@ var rootCmd = &cobra.Command{
 	},
 }
 
-// marksEnvironment reports whether cmd shows the environment mark: not for help, version or
+// marksEnvironment reports whether cmd shows the project mark: not for help, version or
 // shell completion, whose output is read by the shell.
 func marksEnvironment(cmd *cobra.Command) bool {
 	for c := cmd; c != nil; c = c.Parent() {

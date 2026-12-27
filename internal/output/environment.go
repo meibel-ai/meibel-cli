@@ -38,26 +38,32 @@ func EnvironmentName(baseURL, defaultURL string) string {
 	return host
 }
 
-// PrintEnvironment marks, on the terminal, that commands are going to an API other than
-// production: one line on stderr, so it never mixes into output a script reads. It names the
-// organization and project when project returns them ("Acme / Production"), else the API host. It
-// prints nothing for production, or when stderr is not a terminal; project is only called when
-// the line is printed.
+// PrintEnvironment marks, on the terminal, the organization and project commands work in, and the
+// API environment when it is not production: one line on stderr, so it never mixes into output a
+// script reads. "● Acme / Contracts" for production, "● dev · Acme / Contracts" elsewhere. Without
+// a project label, it names the API host outside production and prints nothing for production. It
+// prints nothing when stderr is not a terminal; project is only called when stderr is one.
 func PrintEnvironment(baseURL, defaultURL string, project func() string) {
-	name := EnvironmentName(baseURL, defaultURL)
-	if name == "" || !term.IsTerminal(int(os.Stderr.Fd())) {
+	if !term.IsTerminal(int(os.Stderr.Fd())) {
 		return
 	}
-	line := Styles.Warning.Render("● " + name)
 	label := ""
 	if project != nil {
 		label = project()
+	}
+	name := EnvironmentName(baseURL, defaultURL)
+	if name == "" {
+		if label != "" {
+			fmt.Fprintln(os.Stderr, Styles.Muted.Render("● "+label))
+		}
+		return
 	}
 	if label == "" {
 		if u, err := url.Parse(baseURL); err == nil && u.Hostname() != "" && u.Hostname() != name {
 			label = u.Hostname()
 		}
 	}
+	line := Styles.Warning.Render("● " + name)
 	if label != "" {
 		line += Styles.Muted.Render(" · " + label)
 	}

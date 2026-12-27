@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -34,8 +35,15 @@ func (i Identity) Label() string {
 }
 
 // identityTTL is how long a key's identity is kept on disk. A key never changes project; names
-// rarely change.
-const identityTTL = 24 * time.Hour
+// rarely change. missingTTL is how long an API without GET /me is remembered as such, so commands
+// don't ask it again each time.
+const (
+	identityTTL = 24 * time.Hour
+	missingTTL  = time.Hour
+)
+
+// errNoMe is fetchMe's error when the API has no GET /me.
+var errNoMe = errors.New("GET /me: not found")
 
 // Me returns the API key's identity, from a cache on disk when it is fresh, else from GET /me.
 // It returns false when neither has it, such as when the API can't be reached. Call it after the
@@ -49,27 +57,44 @@ func Me(ctx context.Context) (Identity, bool) {
 		if b, err := os.ReadFile(path); err == nil {
 			var c struct {
 				Identity
-				At time.Time `json:"at"`
+				At      time.Time `json:"at"`
+				Missing bool      `json:"missing,omitempty"`
 			}
-			if json.Unmarshal(b, &c) == nil && time.Since(c.At) < identityTTL && c.OrgID != "" {
-				return c.Identity, true
+			if json.Unmarshal(b, &c) == nil {
+				if c.Missing && time.Since(c.At) < missingTTL {
+					return Identity{}, false
+				}
+				if time.Since(c.At) < identityTTL && c.OrgID != "" {
+					return c.Identity, true
+				}
 			}
 		}
 	}
 	id, err := fetchMe(ctx)
+	if errors.Is(err, errNoMe) {
+		saveIdentity(path, Identity{}, true)
+	}
 	if err != nil {
 		return Identity{}, false
 	}
-	if path != "" && id.OrgName != "" {
-		b, _ := json.Marshal(struct {
-			Identity
-			At time.Time `json:"at"`
-		}{id, time.Now()})
-		if os.MkdirAll(filepath.Dir(path), 0o700) == nil {
-			_ = os.WriteFile(path, b, 0o600)
-		}
+	if id.OrgName != "" {
+		saveIdentity(path, id, false)
 	}
 	return id, true
+}
+
+func saveIdentity(path string, id Identity, missing bool) {
+	if path == "" {
+		return
+	}
+	b, _ := json.Marshal(struct {
+		Identity
+		At      time.Time `json:"at"`
+		Missing bool      `json:"missing,omitempty"`
+	}{id, time.Now(), missing})
+	if os.MkdirAll(filepath.Dir(path), 0o700) == nil {
+		_ = os.WriteFile(path, b, 0o600)
+	}
 }
 
 func fetchMe(ctx context.Context) (Identity, error) {
@@ -90,6 +115,9 @@ func fetchMe(ctx context.Context) (Identity, error) {
 		return Identity{}, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return Identity{}, errNoMe
+	}
 	if resp.StatusCode != http.StatusOK {
 		return Identity{}, fmt.Errorf("GET /me: %s", resp.Status)
 	}
