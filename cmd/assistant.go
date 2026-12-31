@@ -71,7 +71,8 @@ func runAssistant(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	sessionID, reopened, err := openSession(ctx, api, !oneShot)
+	// The chat app says itself which chat it reopened; only -p prints it here (to stderr).
+	sessionID, reopened, err := openSession(ctx, api, false)
 	if err != nil {
 		var apiErr *assistant.APIError
 		if errors.As(err, &apiErr) && apiErr.Code == assistant.NotEnabled {

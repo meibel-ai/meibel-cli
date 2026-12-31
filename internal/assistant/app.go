@@ -120,10 +120,15 @@ func (a *App) Init() tea.Cmd {
 	if a.Project != "" {
 		header += " " + sMuted.Render(a.Project)
 	}
+	// One print, so nothing lands between the header and its line (a Batch runs in any order).
+	intro := "Describe what you need: it can build data sources, tables and agents in this project, or explain anything."
+	if a.Reopen {
+		intro = "Reopened your chat " + a.Session + "."
+	}
 	cmds := []tea.Cmd{
 		textarea.Blink,
 		a.spin.Tick,
-		tea.Println(header + "\n\n" + sMuted.Render("Describe what you need: it can build data sources, tables and agents in this project, or explain anything.") + "\n"),
+		tea.Println(header + "\n\n" + sMuted.Render(intro) + "\n"),
 	}
 	if a.Reopen {
 		cmds = append(cmds, a.readTurn())
