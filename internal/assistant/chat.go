@@ -28,7 +28,10 @@ type Chat struct {
 	Ask bool
 	// Pretty renders answers as styled markdown; otherwise they are printed as markdown text.
 	Pretty bool
-	Width  int
+	// Dark is the terminal's background, read once before the chat starts: asking the terminal while
+	// the person types would read their keys as its answer.
+	Dark  bool
+	Width int
 
 	choices *Choices
 }
@@ -119,7 +122,11 @@ func (c *Chat) render(md string) string {
 	if width <= 0 || width > 100 {
 		width = 100
 	}
-	r, err := glamour.NewTermRenderer(glamour.WithAutoStyle(), glamour.WithWordWrap(width-4))
+	style := "light"
+	if c.Dark {
+		style = "dark"
+	}
+	r, err := glamour.NewTermRenderer(glamour.WithStandardStyle(style), glamour.WithWordWrap(width-4))
 	if err != nil {
 		return md
 	}
