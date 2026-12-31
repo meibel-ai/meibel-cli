@@ -13,6 +13,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
@@ -237,4 +238,34 @@ func readEvents(r io.Reader, out chan<- map[string]any) error {
 	}
 	flush()
 	return scanner.Err()
+}
+
+// Turn is the state of a session's newest message (GET /sessions/{id}/turns/latest).
+type Turn struct {
+	SignalID string           `json:"signal_id"`
+	Status   string           `json:"status"` // running, input_required, completed or failed
+	Error    string           `json:"error"`
+	Pending  []map[string]any `json:"pending_approvals"`
+	Done     *struct {
+		Answer   string `json:"assistant_response"`
+		Response struct {
+			Message      string `json:"message"`
+			CleanMessage string `json:"clean_message"`
+			Success      *bool  `json:"success"`
+		} `json:"response"`
+	} `json:"completion"`
+}
+
+// LatestTurn is the session's newest turn, or nil when it has no message yet.
+func (a *API) LatestTurn(ctx context.Context, sessionID string) (*Turn, error) {
+	var t Turn
+	err := a.do(ctx, http.MethodGet, "/sessions/"+url.PathEscape(sessionID)+"/turns/latest", nil, &t)
+	var apiErr *APIError
+	if errors.As(err, &apiErr) && apiErr.Status == http.StatusNotFound {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &t, nil
 }
