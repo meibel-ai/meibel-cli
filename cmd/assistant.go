@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"strings"
 
+	"github.com/charmbracelet/lipgloss"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 	"golang.org/x/term"
@@ -48,6 +49,8 @@ func runAssistant(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("no API key yet: run `meibel config init`, then `meibel` again")
 	}
 
+	// Read the terminal's background now, once (lipgloss keeps it), before anything reads stdin.
+	dark := stdoutTTY && lipgloss.HasDarkBackground()
 	api := &assistant.API{BaseURL: apiBase(), Headers: apiHeaders()}
 	ctx := context.Background()
 
@@ -88,6 +91,7 @@ func runAssistant(cmd *cobra.Command, args []string) error {
 		Log:     os.Stderr,
 		Ask:     stdinTTY && (!oneShot || assistantPrint != "-"),
 		Pretty:  stdoutTTY,
+		Dark:    dark,
 		Width:   output.TerminalWidth(),
 	}
 
