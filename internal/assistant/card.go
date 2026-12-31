@@ -142,7 +142,7 @@ func (a *App) decide(d Decision, said string) (tea.Model, tea.Cmd) {
 	if d.Decision == "deny" {
 		glyph = sMuted.Render("✗")
 	}
-	line := "  " + glyph + " " + sText.Render(said) + sMuted.Render(" · "+cardTitle(c))
+	line := "  " + glyph + " " + sText.Render(said) + sMuted.Render(" · "+cardTitle(c)) + "\n"
 	return a, tea.Batch(tea.Println(line), a.answer(c.id, d))
 }
 
