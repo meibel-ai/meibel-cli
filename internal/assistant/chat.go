@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/glamour"
 
@@ -458,4 +459,80 @@ func str(m map[string]any, key string) string {
 	}
 	s, _ := m[key].(string)
 	return s
+}
+
+// PollInterval is how often PickUp reads a turn it follows.
+var PollInterval = 2 * time.Second
+
+// PickUp follows the newest turn of a chat being reopened: a turn still running is followed to its
+// answer, and an approval already waiting is asked now (its turn's stream is gone, so it would otherwise
+// go unseen). A finished turn, or a chat with no message, needs nothing.
+func (c *Chat) PickUp(ctx context.Context) error {
+	turn, err := c.API.LatestTurn(ctx, c.Session)
+	if err != nil || turn == nil {
+		return err
+	}
+	switch turn.Status {
+	case "running":
+		c.note("· The Assistant is still working on your last message")
+	case "input_required":
+		c.note("· The Assistant is waiting for you")
+	default:
+		return nil
+	}
+	asked := map[string]bool{}
+	for {
+		switch turn.Status {
+		case "completed":
+			return c.answerTurn(turn)
+		case "failed":
+			if turn.Error == "" {
+				return errors.New("the Assistant stopped")
+			}
+			return errors.New(turn.Error)
+		case "input_required":
+			for _, pending := range turn.Pending {
+				id := str(pending, "tool_call_id")
+				if id == "" || asked[id] {
+					continue
+				}
+				asked[id] = true
+				if !c.Ask {
+					// Without a prompt there is nothing to follow it with: say so and stop.
+					return c.decide(ctx, pending)
+				}
+				if err := c.decide(ctx, pending); err != nil {
+					return err
+				}
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(PollInterval):
+		}
+		next, err := c.API.LatestTurn(ctx, c.Session)
+		if err != nil {
+			return err
+		}
+		if next == nil || next.SignalID != turn.SignalID {
+			// Someone sent a new message meanwhile (the dashboard, another terminal): that turn is theirs.
+			return nil
+		}
+		turn = next
+	}
+}
+
+func (c *Chat) answerTurn(turn *Turn) error {
+	if turn.Done == nil {
+		return nil
+	}
+	data := map[string]any{"clean_message": turn.Done.Response.CleanMessage, "message": turn.Done.Response.Message}
+	if turn.Done.Response.Message == "" {
+		data["message"] = turn.Done.Answer
+	}
+	if turn.Done.Response.Success != nil {
+		data["success"] = *turn.Done.Response.Success
+	}
+	return c.answer(data)
 }

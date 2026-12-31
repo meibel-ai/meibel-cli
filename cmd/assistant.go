@@ -69,7 +69,7 @@ func runAssistant(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	sessionID, err := openSession(ctx, api, !oneShot)
+	sessionID, reopened, err := openSession(ctx, api, !oneShot)
 	if err != nil {
 		var apiErr *assistant.APIError
 		if errors.As(err, &apiErr) && apiErr.Code == assistant.NotEnabled {
@@ -93,6 +93,15 @@ func runAssistant(cmd *cobra.Command, args []string) error {
 		Pretty:  stdoutTTY,
 		Dark:    dark,
 		Width:   output.TerminalWidth(),
+	}
+
+	if reopened {
+		// A turn left running, or an approval left waiting, in the chat being reopened comes first.
+		if err := pickUp(chat); err != nil {
+			if !errors.Is(err, context.Canceled) {
+				output.PrintError(err.Error())
+			}
+		}
 	}
 
 	if oneShot {
@@ -145,22 +154,29 @@ func turn(chat *assistant.Chat, message string) error {
 	return err
 }
 
+// pickUp follows a reopened chat's newest turn; Ctrl+C stops following it.
+func pickUp(chat *assistant.Chat) error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	return chat.PickUp(ctx)
+}
+
 // openSession is the chat to use: --resume's, --continue's (your most recent; a new one when there is
-// none), or a new one.
-func openSession(ctx context.Context, api *assistant.API, say bool) (string, error) {
+// none), or a new one; reopened says it is an earlier chat.
+func openSession(ctx context.Context, api *assistant.API, say bool) (string, bool, error) {
 	if assistantResume != "" {
-		return assistantResume, nil
+		return assistantResume, true, nil
 	}
 	if assistantContinue {
 		id, err := api.Latest(ctx)
 		if err != nil {
-			return "", err
+			return "", false, err
 		}
 		if id != "" {
 			if say {
 				fmt.Fprintln(os.Stderr, output.Styles.Muted.Render("  Continuing your most recent chat ("+id+")."))
 			}
-			return id, nil
+			return id, true, nil
 		}
 		if say {
 			fmt.Fprintln(os.Stderr, output.Styles.Muted.Render("  No earlier chat here; starting a new one."))
@@ -168,9 +184,9 @@ func openSession(ctx context.Context, api *assistant.API, say bool) (string, err
 	}
 	session, err := api.Start(ctx)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
-	return session.ID, nil
+	return session.ID, false, nil
 }
 
 // apiBase and apiHeaders are the address and credentials the root command configured.

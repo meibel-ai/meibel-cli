@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestReadEventsKeepsTheirTypeAndData(t *testing.T) {
@@ -148,5 +149,58 @@ func TestRefusalsKeepTheirCode(t *testing.T) {
 	}
 	if apiError(404, []byte(`{"detail":"Session not found."}`)).Error() != "Session not found." {
 		t.Fatal("text detail")
+	}
+}
+
+func TestAReopenedChatAsksTheApprovalLeftWaitingAndShowsTheAnswer(t *testing.T) {
+	PollInterval = time.Millisecond
+	answered := false
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/sessions/s1/turns/latest":
+			if !answered {
+				io.WriteString(w, `{"signal_id":"sig","status":"input_required","pending_approvals":[`+
+					`{"tool_call_id":"t1","tool_name":"save_schema","arguments":{"display_name":"Probe"},"message":"Allow?"}]}`)
+				return
+			}
+			io.WriteString(w, `{"signal_id":"sig","status":"completed","completion":{"assistant_response":"Saved.",`+
+				`"response":{"message":"Saved.","success":true}}}`)
+		case r.URL.Path == "/sessions/s1/approvals/t1":
+			answered = true
+			io.WriteString(w, `{"tool_call_id":"t1","decision":"approve","duplicate":false}`)
+		default:
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+		}
+	}))
+	defer server.Close()
+
+	var out bytes.Buffer
+	chat := &Chat{API: &API{BaseURL: server.URL}, Session: "s1", In: bufio.NewReader(strings.NewReader("y\n")),
+		Out: &out, Log: io.Discard, Ask: true}
+	if err := chat.PickUp(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !answered || !strings.Contains(out.String(), "Allow?") || !strings.Contains(out.String(), "Saved.") {
+		t.Fatalf("answered=%v out:\n%s", answered, out.String())
+	}
+}
+
+func TestAReopenedChatWithNothingGoingOnNeedsNothing(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/sessions/new/turns/latest" {
+			w.WriteHeader(http.StatusNotFound)
+			io.WriteString(w, `{"detail":"no message yet"}`)
+			return
+		}
+		io.WriteString(w, `{"signal_id":"sig","status":"completed","completion":{"assistant_response":"Old."}}`)
+	}))
+	defer server.Close()
+	for _, session := range []string{"new", "done"} {
+		var out bytes.Buffer
+		chat := &Chat{API: &API{BaseURL: server.URL}, Session: session, In: bufio.NewReader(strings.NewReader("")),
+			Out: &out, Log: io.Discard, Ask: true}
+		if err := chat.PickUp(context.Background()); err != nil || out.Len() != 0 {
+			t.Fatalf("%s: err=%v out=%q", session, err, out.String())
+		}
 	}
 }
