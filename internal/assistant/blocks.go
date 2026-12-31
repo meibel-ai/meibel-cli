@@ -43,11 +43,24 @@ type codeBlock struct {
 // Markdown is the answer with its blocks turned into markdown, and the last choices block, if any, so
 // the next reply can be a number.
 func Markdown(answer string) (string, *Choices) {
+	return markdownOf(answer, false)
+}
+
+// AppMarkdown is Markdown for the chat app, which draws a choices block's options as a picker under
+// the answer: the answer keeps only the question.
+func AppMarkdown(answer string) (string, *Choices) {
+	return markdownOf(answer, true)
+}
+
+func markdownOf(answer string, picker bool) (string, *Choices) {
 	var choices *Choices
 	out := fence.ReplaceAllStringFunc(answer, func(block string) string {
 		m := fence.FindStringSubmatch(block)
 		kind, body := m[1], strings.TrimSpace(m[2])
 		md, c, ok := blockMarkdown(kind, body)
+		if ok && c != nil && picker {
+			md = "**" + c.Question + "**\n"
+		}
 		if !ok {
 			return "```json\n" + body + "\n```"
 		}
