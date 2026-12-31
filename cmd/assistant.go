@@ -12,6 +12,7 @@ import (
 	"os/signal"
 	"strings"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/meibel-ai/meibel-cli/internal/assistant"
 	"github.com/meibel-ai/meibel-cli/internal/output"
+	"github.com/meibel-ai/meibel-cli/internal/tree"
 	"github.com/meibel-ai/meibel-cli/internal/version"
 )
 
@@ -95,6 +97,18 @@ func runAssistant(cmd *cobra.Command, args []string) error {
 		Width:   output.TerminalWidth(),
 	}
 
+	if !oneShot {
+		// At a terminal: the chat app (internal/assistant/app.go). It picks up a reopened chat itself.
+		project, _ := tree.Me(ctx)
+		env := output.EnvironmentName(viper.GetString("base_url"), "https://api.meibel.ai/v2")
+		app := assistant.NewApp(api, sessionID, project.Label(), env, dark, reopened)
+		if _, err := tea.NewProgram(app).Run(); err != nil {
+			return err
+		}
+		fmt.Fprintln(os.Stderr, output.Styles.Muted.Render("  meibel --continue picks this chat up again"))
+		return nil
+	}
+
 	if reopened {
 		// A turn left running, or an approval left waiting, in the chat being reopened comes first.
 		if err := pickUp(chat); err != nil {
@@ -104,41 +118,13 @@ func runAssistant(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	if oneShot {
-		if err := turn(chat, message); err != nil {
-			return err
-		}
-		if stdoutTTY {
-			fmt.Fprintln(os.Stderr, output.Styles.Muted.Render("  meibel --resume "+sessionID+" continues this chat"))
-		}
-		return nil
+	// -p: one request, printed plainly.
+	if err := turn(chat, message); err != nil {
+		return err
 	}
-
-	fmt.Fprintln(os.Stderr, output.Styles.Muted.Render("  Ask the Assistant to build or explain anything in this project. /exit or Ctrl+D leaves."))
-	for {
-		fmt.Fprint(os.Stdout, output.Styles.Bold.Render("› "))
-		line, err := chat.In.ReadString('\n')
-		if err != nil && strings.TrimSpace(line) == "" {
-			fmt.Fprintln(os.Stdout)
-			break
-		}
-		input := strings.TrimSpace(line)
-		switch input {
-		case "":
-			continue
-		case "/exit", "/quit":
-			fmt.Fprintln(os.Stderr, output.Styles.Muted.Render("  meibel --continue picks this chat up again"))
-			return nil
-		}
-		if err := turn(chat, chat.Reply(input)); err != nil {
-			if errors.Is(err, context.Canceled) {
-				fmt.Fprintln(os.Stderr, output.Styles.Muted.Render("  Stopped watching. The Assistant may still finish; its answer stays in this chat."))
-				continue
-			}
-			output.PrintError(err.Error())
-		}
+	if stdoutTTY {
+		fmt.Fprintln(os.Stderr, output.Styles.Muted.Render("  meibel --resume "+sessionID+" continues this chat"))
 	}
-	fmt.Fprintln(os.Stderr, output.Styles.Muted.Render("  meibel --continue picks this chat up again"))
 	return nil
 }
 

@@ -5,29 +5,29 @@ import (
 	"os"
 	"time"
 
-	"github.com/spf13/cobra"
-	"github.com/spf13/viper"
 	"github.com/meibel-ai/meibel-cli/internal/config"
 	"github.com/meibel-ai/meibel-cli/internal/output"
 	"github.com/meibel-ai/meibel-cli/internal/tree"
 	"github.com/meibel-ai/meibel-cli/internal/tui"
 	"github.com/meibel-ai/meibel-cli/internal/version"
 	sdk "github.com/meibel-ai/meibel-go/v2"
+	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 )
 
 var (
-	cfgFile string
-	jsonOutput bool
-	wideOutput bool
+	cfgFile      string
+	jsonOutput   bool
+	wideOutput   bool
 	browseOutput bool
-	debug bool
-	client *sdk.MeibelClient
+	debug        bool
+	client       *sdk.MeibelClient
 )
 
 var rootCmd = &cobra.Command{
-	Use:   "meibel",
-	Short: "meibel-ai-api CLI",
-	Long: `The Meibel API provides document parsing, datasource management, and AI agent orchestration. Read the docs at https://docs.meibel.ai to learn more.`,
+	Use:           "meibel",
+	Short:         "meibel-ai-api CLI",
+	Long:          `The Meibel API provides document parsing, datasource management, and AI agent orchestration. Read the docs at https://docs.meibel.ai to learn more.`,
 	SilenceUsage:  true,
 	SilenceErrors: true,
 	PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
@@ -94,6 +94,9 @@ var rootCmd = &cobra.Command{
 // marksEnvironment reports whether cmd shows the project mark: not for help, version or
 // shell completion, whose output is read by the shell.
 func marksEnvironment(cmd *cobra.Command) bool {
+	if !cmd.HasParent() {
+		return false // the Assistant's chat draws the mark in its own header; -p and help need none
+	}
 	for c := cmd; c != nil; c = c.Parent() {
 		switch c.Name() {
 		case "completion", cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd, "help", "version":
